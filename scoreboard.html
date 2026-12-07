@@ -26,6 +26,8 @@
             --text-sub: rgba(255, 255, 255, 0.85);
             --text-muted: rgba(255, 255, 255, 0.65);
             --accent-red: #ff453a;
+            --accent-green: #32d74b;
+            --accent-amber: #ffd60a;
             
             /* System Border Radius */
             --radius-container: 20px;
@@ -103,18 +105,80 @@
             padding: 0 20px;
         }
 
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
         h1 {
             font-size: 20px;
             font-weight: 700;
             color: var(--text-main);
             text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
             letter-spacing: -0.3px;
+            white-space: nowrap;
+        }
+
+        /* Subtle Auto-Save Status Pill */
+        .sync-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: var(--radius-full);
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            font-size: 11.5px;
+            font-weight: 500;
+            color: var(--text-sub);
+            opacity: 0;
+            transform: translateY(2px);
+            transition: opacity 0.35s ease, transform 0.35s ease;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        .sync-status.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .sync-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--text-muted);
+            flex-shrink: 0;
+        }
+
+        .sync-status.saving .sync-dot {
+            background: var(--accent-amber);
+            box-shadow: 0 0 8px var(--accent-amber);
+            animation: pulseDot 1s infinite ease-in-out;
+        }
+
+        .sync-status.saved .sync-dot {
+            background: var(--accent-green);
+            box-shadow: 0 0 6px rgba(50, 215, 75, 0.6);
+        }
+
+        .sync-status.error .sync-dot {
+            background: var(--accent-red);
+            box-shadow: 0 0 6px rgba(255, 69, 58, 0.6);
+        }
+
+        @keyframes pulseDot {
+            0%, 100% { opacity: 0.4; transform: scale(0.85); }
+            50% { opacity: 1; transform: scale(1.2); }
         }
 
         .top-nav { 
             display: flex; 
             gap: 8px; 
             align-items: center; 
+            flex-shrink: 0;
         }
 
         /* Glass Button Component Specification */
@@ -603,6 +667,8 @@
             body { padding-left: 12px; padding-right: 12px; padding-top: 90px; }
             header { width: calc(100% - 24px); padding: 0 14px; top: 12px; }
             header h1 { font-size: 18px; }
+            .sync-status { padding: 3px 8px; font-size: 10.5px; }
+            .glass-btn { padding: 7px 10px; font-size: 12.5px; }
             
             .mode-hub { left: 12px; bottom: 16px; }
             .mobile-actions-hub { bottom: 16px; }
@@ -620,10 +686,16 @@
 
     <!-- Glass Header Wrapper -->
     <header>
-        <h1>Scoreboard</h1>
+        <div class="header-left">
+            <h1>Scoreboard</h1>
+            <div id="syncStatus" class="sync-status">
+                <span class="sync-dot"></span>
+                <span id="syncText">Saved</span>
+            </div>
+        </div>
         <nav class="top-nav">
             <button class="glass-btn" id="addClassBtn" onclick="toggleSetup(event)">New</button>
-            <button class="glass-btn" onclick="saveDataToScript(event)">Save</button>
+            <button class="glass-btn" onclick="manualSavePrompt(event)">Save</button>
             <button class="glass-btn" onclick="loadDataFromScript(event)">Load</button>
         </nav>
     </header>
@@ -674,7 +746,7 @@
     </div>
 
     <div class="status-counter" id="presenceCounter">0 Present</div>
-    <div id="appVersion">v3.3 | Liquid Glass</div>
+    <div id="appVersion">v3.4 | Liquid Glass Auto-Sync</div>
 
     <script>
         const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyBmq-YXH01cMTE3-pmgZvKl9iojmE15KCeZFBqETHKoJELsROZ-p-Ihk9WmFbD09i3/exec";
@@ -732,6 +804,12 @@
         /* Scoreboard Application Logic */
         let state = { classes: [], lastSelectedIndex: null, lastSortMode: 'original' };
         const STORE_KEY = 'teacherApp_v7_light_only';
+        const TEACHER_ID_KEY = 'teacherApp_teacherId';
+
+        let autoSaveTimer = null;
+        let hideStatusTimer = null;
+        let isSavingInFlight = false;
+        let pendingSaveAfterFlight = false;
 
         let audioCtx = null;
         function playSound(type) {
@@ -755,7 +833,82 @@
             } catch(e) {}
         }
 
-        function sync() { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+        /* Subtle Sync Status Indicator Controller */
+        function setSyncStatus(statusType, text, autoHideMs = 0) {
+            const el = document.getElementById('syncStatus');
+            const txt = document.getElementById('syncText');
+            if (!el || !txt) return;
+
+            clearTimeout(hideStatusTimer);
+            el.className = `sync-status visible ${statusType}`;
+            txt.innerText = text;
+
+            if (autoHideMs > 0) {
+                hideStatusTimer = setTimeout(() => {
+                    el.classList.remove('visible');
+                }, autoHideMs);
+            }
+        }
+
+        /* Local + Debounced Cloud Sync */
+        function sync(triggerCloud = true) {
+            localStorage.setItem(STORE_KEY, JSON.stringify(state));
+
+            if (!triggerCloud) return;
+
+            const teacherId = (localStorage.getItem(TEACHER_ID_KEY) || '').trim();
+            if (!teacherId) {
+                setSyncStatus('local', 'Local only', 2500);
+                return;
+            }
+
+            setSyncStatus('saving', 'Saving...');
+            clearTimeout(autoSaveTimer);
+            autoSaveTimer = setTimeout(() => {
+                performCloudSave(teacherId);
+            }, 1500);
+        }
+
+        function performCloudSave(teacherId) {
+            if (isSavingInFlight) {
+                pendingSaveAfterFlight = true;
+                return;
+            }
+
+            isSavingInFlight = true;
+            setSyncStatus('saving', 'Saving...');
+
+            const payload = { teacherId: teacherId, state: state };
+
+            fetch(SCRIPT_URL, {
+                method: "POST",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify(payload)
+            })
+            .then(res => res.json())
+            .then(resData => {
+                isSavingInFlight = false;
+                if (pendingSaveAfterFlight) {
+                    pendingSaveAfterFlight = false;
+                    performCloudSave(teacherId);
+                    return;
+                }
+                if (resData.status === "success") {
+                    setSyncStatus('saved', 'Saved', 2500);
+                } else {
+                    setSyncStatus('error', 'Sync failed', 4000);
+                }
+            })
+            .catch(() => {
+                isSavingInFlight = false;
+                if (pendingSaveAfterFlight) {
+                    pendingSaveAfterFlight = false;
+                    performCloudSave(teacherId);
+                    return;
+                }
+                setSyncStatus('error', 'Offline (local saved)', 4000);
+            });
+        }
         
         function init() {
             const saved = localStorage.getItem(STORE_KEY);
@@ -825,14 +978,14 @@
             nameField.value = ""; listField.value = "";
             state.lastSelectedIndex = state.classes.length - 1;
             document.getElementById('setupArea').classList.remove('open');
-            sync(); renderTabs();
+            sync(true); renderTabs();
         }
 
         function cycleSort() {
             const modes = ['original', 'alpha', 'score'];
             const nextIdx = (modes.indexOf(state.lastSortMode) + 1) % modes.length;
             state.lastSortMode = modes[nextIdx];
-            sync(); renderStudents();
+            sync(false); renderStudents();
         }
 
         function renderStudents() {
@@ -898,7 +1051,7 @@
             if (student) { 
                 student.score += delta; 
                 playSound(delta > 0 ? 'up' : 'down');
-                sync(); renderStudents(); 
+                sync(true); renderStudents(); 
             }
         }
 
@@ -910,7 +1063,7 @@
             const val = prompt(`Update score for ${student.name}:`, student.score);
             if (val !== null && !isNaN(val) && val.trim() !== "") {
                 student.score = parseInt(val, 10);
-                sync(); renderStudents();
+                sync(true); renderStudents();
             }
         }
 
@@ -922,7 +1075,7 @@
             if (student) { 
                 student.absent = !student.absent; 
                 activeClass.pickedIds = (activeClass.pickedIds || []).filter(id => id !== studentId);
-                sync(); renderStudents(); 
+                sync(true); renderStudents(); 
             }
         }
 
@@ -957,7 +1110,7 @@
             
             const winner = available[Math.floor(Math.random() * available.length)];
             activeClass.pickedIds.push(winner.id);
-            sync(); renderStudents(); highlightStudent(winner.id);
+            sync(true); renderStudents(); highlightStudent(winner.id);
         }
 
         function highlightStudent(id) {
@@ -973,7 +1126,7 @@
             const activeClass = state.classes[state.lastSelectedIndex];
             if (!activeClass) return;
             activeClass.students.forEach(s => { if(!s.absent) s.score += delta; });
-            playSound('up'); sync(); renderStudents();
+            playSound('up'); sync(true); renderStudents();
         }
 
         function resetScores() {
@@ -982,7 +1135,7 @@
             if (confirm(`Reset all scores for ${activeClass.name}?`)) {
                 activeClass.students.forEach(s => s.score = 0);
                 activeClass.pickedIds = []; 
-                sync(); renderStudents();
+                sync(true); renderStudents();
             }
         }
 
@@ -1017,7 +1170,7 @@
             closeAllMenus();
             document.getElementById('scoreboardActions').classList.remove('hidden');
             document.getElementById('mobileActionsHub').classList.remove('hidden');
-            sync(); renderStudents(); 
+            sync(false); renderStudents(); 
         }
 
         function deleteClass(index, event) {
@@ -1026,46 +1179,32 @@
             if (confirm(`Delete ${className}?`)) {
                 state.classes.splice(index, 1);
                 state.lastSelectedIndex = state.classes.length > 0 ? 0 : null;
-                sync(); renderTabs();
+                sync(true); renderTabs();
             }
         }
 
-        /* Robust Cloud Save & Load for Google Apps Script Web App */
-        function saveDataToScript(e) {
+        /* Manual Save / Teacher ID Setup */
+        function manualSavePrompt(e) {
             if (e) e.stopPropagation();
-            let teacherId = localStorage.getItem('teacherApp_teacherId') || '';
-            teacherId = prompt("Enter Teacher ID to save:", teacherId);
-            if (!teacherId || !teacherId.trim()) return;
-            teacherId = teacherId.trim();
-            localStorage.setItem('teacherApp_teacherId', teacherId);
-
-            const payload = { teacherId: teacherId, state: state };
-
-            fetch(SCRIPT_URL, {
-                method: "POST",
-                headers: { "Content-Type": "text/plain;charset=utf-8" },
-                body: JSON.stringify(payload)
-            })
-            .then(res => res.json())
-            .then(resData => {
-                if (resData.status === "success") {
-                    alert("Data saved successfully to cloud!");
-                } else {
-                    alert("Cloud save failed: " + (resData.message || "Unknown error"));
-                }
-            })
-            .catch(() => {
-                alert("Save payload transmitted to Google Apps Script!");
-            });
+            let currentId = localStorage.getItem(TEACHER_ID_KEY) || '';
+            let inputId = prompt("Enter Teacher ID for auto-sync:", currentId);
+            if (!inputId || !inputId.trim()) return;
+            
+            inputId = inputId.trim();
+            localStorage.setItem(TEACHER_ID_KEY, inputId);
+            clearTimeout(autoSaveTimer);
+            performCloudSave(inputId);
         }
 
         function loadDataFromScript(e) {
             if (e) e.stopPropagation();
-            let teacherId = localStorage.getItem('teacherApp_teacherId') || '';
+            let teacherId = localStorage.getItem(TEACHER_ID_KEY) || '';
             teacherId = prompt("Enter Teacher ID to load:", teacherId);
             if (!teacherId || !teacherId.trim()) return;
             teacherId = teacherId.trim();
-            localStorage.setItem('teacherApp_teacherId', teacherId);
+            localStorage.setItem(TEACHER_ID_KEY, teacherId);
+
+            setSyncStatus('saving', 'Loading...');
 
             fetch(`${SCRIPT_URL}?teacherId=${encodeURIComponent(teacherId)}`)
             .then(res => res.json())
@@ -1073,14 +1212,18 @@
                 if (resData.status === "success" && resData.data) {
                     state = resData.data;
                     state.lastSelectedIndex = state.classes.length > 0 ? 0 : null;
-                    sync(); 
+                    sync(false); 
                     renderTabs();
-                    alert(`Class data for "${teacherId}" successfully loaded!`);
+                    setSyncStatus('saved', `Loaded (${teacherId})`, 3000);
                 } else {
+                    setSyncStatus('error', 'ID not found', 3000);
                     alert("Load failed: " + (resData.message || "Teacher ID not found"));
                 }
             })
-            .catch(err => alert("Error loading data from cloud: " + err));
+            .catch(err => {
+                setSyncStatus('error', 'Load failed', 3000);
+                alert("Error loading data from cloud: " + err);
+            });
         }
 
         window.onload = init;
