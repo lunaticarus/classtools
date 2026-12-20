@@ -1,16 +1,20 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <link rel="icon" href="data:," />
   <title>Scoreboard</title>
   <style>
+    * { box-sizing: border-box; }
+
     html, body {
       margin: 0;
       padding: 0;
       width: 100%;
       height: 100%;
       overflow: hidden;
-      font-family: Arial, sans-serif;
+      font-family: Arial, Helvetica, sans-serif;
       background-color: #111;
     }
 
@@ -18,17 +22,17 @@
       display: flex;
       width: 100vw;
       height: 100vh;
-      box-sizing: border-box;
+      height: 100dvh;
       position: relative;
     }
 
     .column {
-      flex: 1;
+      flex: 1 1 0;
+      min-width: 0;
       display: flex;
       flex-direction: column;
-      padding: 20px;
+      padding: 16px 12px;
       position: relative;
-      box-sizing: border-box;
       background-size: 100% auto;
       background-position: bottom;
       background-repeat: no-repeat;
@@ -45,7 +49,7 @@
       box-shadow: inset 0 0 45px rgba(255, 255, 255, 0.28);
     }
 
-    /* Winner Spotlight mode (Key: W) */
+    /* Winner spotlight mode (key: W) */
     body.winner-mode .column:not(.leader) {
       filter: brightness(0.35) saturate(0.6);
     }
@@ -58,38 +62,49 @@
       display: flex;
       flex-direction: column;
       align-items: center;
+      gap: 6px;
       z-index: 3;
       opacity: 0.25;
-      transition: opacity 0.15s ease;
+      transition: opacity 0.15s ease, visibility 0.15s ease;
     }
 
-    .column:hover .buttons {
+    .column:hover .buttons,
+    .column:focus-within .buttons {
       opacity: 1;
     }
 
-    /* Audience Display mode or 'H' toggle hides all buttons & info icon */
+    /* Audience display mode or H toggle hides all controls for real:
+       visibility hidden also removes them from keyboard tab order. */
     body.hide-controls .buttons,
     body.audience-mode .buttons,
     body.hide-controls #info-btn,
     body.audience-mode #info-btn {
       opacity: 0 !important;
+      visibility: hidden;
       pointer-events: none;
     }
 
     .button-row {
       display: flex;
       justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-width: 100%;
     }
 
     button {
       background-color: transparent;
       border: 1px solid white;
       color: white;
-      padding: 6px 12px;
-      margin: 4px;
+      min-height: 44px;
+      min-width: 44px;
+      padding: 10px 14px;
+      margin: 0;
       cursor: pointer;
       font-size: 15px;
+      font-family: inherit;
       user-select: none;
+      -webkit-user-select: none;
       touch-action: manipulation;
       transition: background-color 0.1s, color 0.1s, transform 0.05s;
     }
@@ -103,15 +118,35 @@
       transform: scale(0.94);
     }
 
-    /* Subtle top-right (i) manual button */
+    button:focus-visible,
+    .score:focus-visible {
+      outline: 3px solid #fff;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 5px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Yellow column: dark backing behind buttons for projector contrast.
+       The house colour itself is unchanged. */
+    .column.yellow .buttons button {
+      background-color: rgba(0, 0, 0, 0.32);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+    }
+    .column.yellow .buttons button:hover {
+      background-color: white;
+      color: black;
+      text-shadow: none;
+    }
+
+    /* Top-right (i) manual button */
     #info-btn {
       position: fixed;
       top: 12px;
       right: 12px;
-      width: 28px;
-      height: 28px;
+      width: 40px;
+      height: 40px;
+      min-width: 40px;
+      min-height: 40px;
       padding: 0;
-      margin: 0;
       border-radius: 50%;
       border: 1px solid rgba(255, 255, 255, 0.75);
       background: rgba(0, 0, 0, 0.2);
@@ -119,48 +154,52 @@
       font-family: Georgia, serif;
       font-style: italic;
       font-weight: bold;
-      font-size: 15px;
-      line-height: 26px;
+      font-size: 17px;
+      line-height: 38px;
       text-align: center;
       opacity: 0.3;
       z-index: 15;
-      transition: opacity 0.2s ease, background-color 0.15s ease, color 0.15s ease;
+      transition: opacity 0.2s ease, background-color 0.15s ease, color 0.15s ease, visibility 0.15s ease;
     }
 
-    #info-btn:hover {
+    #info-btn:hover,
+    #info-btn:focus-visible {
       opacity: 1;
       background: white;
       color: black;
     }
 
-    /* Shortcuts / Manual Modal */
-    #help-modal {
+    /* Overlays: help manual and in-page panels share one style */
+    .overlay {
       position: fixed;
       inset: 0;
       background: rgba(0, 0, 0, 0.65);
       backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
       display: flex;
       justify-content: center;
       align-items: center;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease;
+      padding: 16px;
+      display: none;
       z-index: 30;
     }
 
-    #help-modal.open {
-      opacity: 1;
-      pointer-events: auto;
+    .overlay.open {
+      display: flex;
     }
 
-    .help-card {
+    #panel-modal { z-index: 40; }
+
+    .card {
       background: #1c1c1e;
       color: #f5f5f7;
       border: 1px solid rgba(255, 255, 255, 0.18);
       border-radius: 12px;
       padding: 24px 28px;
       max-width: 460px;
-      width: 90%;
+      width: 100%;
+      max-height: calc(100dvh - 32px);
+      overflow-y: auto;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
       position: relative;
     }
@@ -169,6 +208,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 12px;
       margin-bottom: 16px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.12);
       padding-bottom: 10px;
@@ -184,13 +224,15 @@
       border: none;
       background: rgba(255, 255, 255, 0.1);
       color: #fff;
-      width: 28px;
-      height: 28px;
+      width: 40px;
+      height: 40px;
+      min-width: 40px;
+      min-height: 40px;
       border-radius: 50%;
       padding: 0;
-      margin: 0;
       font-size: 16px;
-      line-height: 28px;
+      line-height: 40px;
+      flex: none;
     }
 
     #close-help:hover {
@@ -207,6 +249,7 @@
     .help-table td {
       padding: 8px 4px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      vertical-align: top;
     }
 
     .help-table tr:last-child td {
@@ -216,6 +259,7 @@
     .help-table td:last-child {
       text-align: right;
       color: #bbb;
+      white-space: nowrap;
     }
 
     kbd {
@@ -229,6 +273,103 @@
       border-radius: 4px;
     }
 
+    /* In-page panel (exact score / reset) */
+    #panel-colorbar {
+      height: 8px;
+      border-radius: 4px;
+      margin: -8px 0 16px;
+      background: #888;
+    }
+
+    #panel-title {
+      margin: 0 0 8px;
+      font-size: 20px;
+    }
+
+    #panel-desc {
+      margin: 0 0 16px;
+      font-size: 15px;
+      line-height: 1.45;
+      color: #d8d8dc;
+    }
+
+    #panel-label {
+      display: block;
+      font-size: 13px;
+      color: #bbb;
+      margin-bottom: 6px;
+    }
+
+    #panel-input {
+      width: 100%;
+      min-height: 52px;
+      padding: 10px 14px;
+      font-size: 24px;
+      font-family: inherit;
+      font-variant-numeric: tabular-nums;
+      color: #fff;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 8px;
+    }
+
+    #panel-input:focus {
+      outline: 3px solid rgba(255, 255, 255, 0.65);
+      outline-offset: 1px;
+    }
+
+    #panel-input[aria-invalid="true"] {
+      border-color: #ff8a80;
+    }
+
+    #panel-error {
+      display: none;
+      margin: 8px 0 0;
+      font-size: 14px;
+      color: #ffb3ab;
+    }
+
+    #panel-error.show { display: block; }
+
+    .panel-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 20px;
+      flex-wrap: wrap;
+    }
+
+    .panel-actions button {
+      border-radius: 8px;
+      padding: 10px 22px;
+      font-size: 16px;
+    }
+
+    #panel-cancel {
+      border-color: rgba(255, 255, 255, 0.45);
+    }
+
+    #panel-confirm {
+      background: #fff;
+      color: #000;
+      font-weight: bold;
+    }
+
+    #panel-confirm:hover {
+      background: #e8e8e8;
+    }
+
+    #panel-confirm.danger {
+      background: #c0392b;
+      border-color: #c0392b;
+      color: #fff;
+    }
+
+    #panel-confirm.danger:hover {
+      background: #a93226;
+      color: #fff;
+    }
+
     /* Center score display */
     .score-container {
       flex: 1;
@@ -239,6 +380,7 @@
       padding-bottom: 12vh;
       z-index: 2;
       position: relative;
+      min-height: 0;
     }
 
     .crown {
@@ -261,6 +403,7 @@
       display: flex;
       justify-content: center;
       align-items: center;
+      max-width: 100%;
     }
 
     .score {
@@ -270,9 +413,17 @@
       text-align: center;
       text-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
       user-select: none;
+      -webkit-user-select: none;
       cursor: pointer;
       will-change: transform;
       font-variant-numeric: tabular-nums;
+      border-radius: 8px;
+      padding: 0 6px;
+    }
+
+    /* Stronger shadow on yellow so white digits survive a washed-out projector */
+    .column.yellow .score {
+      text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 6px 18px rgba(0, 0, 0, 0.55);
     }
 
     .score-update {
@@ -289,11 +440,14 @@
     .delta-badge {
       position: absolute;
       top: -15px;
+      left: 50%;
+      margin-left: -0.9em;
       font-size: clamp(20px, 2vw, 34px);
       font-weight: bold;
       color: #fff;
       text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
       pointer-events: none;
+      white-space: nowrap;
       animation: floatUp 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
@@ -316,52 +470,94 @@
       z-index: 10;
     }
 
-    /* Subtle shortcut HUD toast */
+    /* Shortcut HUD toast */
     #toast {
       position: fixed;
-      bottom: 14px;
+      bottom: calc(14px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(0, 0, 0, 0.75);
+      max-width: calc(100vw - 24px);
+      text-align: center;
+      background: rgba(0, 0, 0, 0.78);
       color: #fff;
-      padding: 6px 14px;
+      padding: 8px 16px;
       border-radius: 20px;
-      font-size: 13px;
+      font-size: 14px;
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.25s ease;
-      z-index: 20;
+      z-index: 50;
     }
     #toast.show {
       opacity: 1;
     }
+
+    /* Narrow screens: keep four columns, shrink type and padding */
+    @media (max-width: 640px) {
+      .column { padding: 10px 4px; }
+      .buttons button {
+        padding: 8px 8px;
+        font-size: 13px;
+        min-width: 40px;
+      }
+      .score { font-size: clamp(26px, 9.5vw, 44px); }
+      .crown { font-size: 22px; }
+      .card { padding: 20px; }
+      .help-table td:last-child { white-space: normal; }
+      /* Keep the (i) button clear of the green column controls */
+      #info-btn {
+        top: auto;
+        bottom: calc(12px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+      .delta-badge { animation: none; }
+    }
   </style>
 </head>
 <body>
-  <canvas id="confetti-canvas"></canvas>
-  <div id="toast"></div>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+  <div id="toast" role="status" aria-live="polite"></div>
 
-  <!-- Top-right (i) Info Button -->
-  <button id="info-btn" title="Controls & Shortcuts (?)">i</button>
+  <!-- Top-right (i) info button -->
+  <button id="info-btn" type="button" title="Controls and shortcuts (?)" aria-label="Controls and shortcuts">i</button>
 
-  <!-- Shortcuts / Manual Overlay -->
-  <div id="help-modal">
-    <div class="help-card">
+  <!-- Shortcuts / manual overlay -->
+  <div id="help-modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="card">
       <div class="help-header">
-        <h2>Scoreboard Controls & Shortcuts</h2>
-        <button id="close-help" title="Close (Esc)">✕</button>
+        <h2 id="help-title">Scoreboard Controls and Shortcuts</h2>
+        <button id="close-help" type="button" title="Close (Esc)" aria-label="Close">✕</button>
       </div>
       <table class="help-table">
         <tr>
-          <td>Set exact score</td>
+          <td>Set exact score (in-page panel)</td>
           <td><kbd>Double-Click</kbd> any score</td>
+        </tr>
+        <tr>
+          <td>Undo last change, any team</td>
+          <td><kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Cmd</kbd> + <kbd>Z</kbd></td>
+        </tr>
+        <tr>
+          <td>Undo one team only</td>
+          <td>That team Undo button</td>
+        </tr>
+        <tr>
+          <td>Reset one team (panel asks first)</td>
+          <td>That team Reset button</td>
         </tr>
         <tr>
           <td>Open synced audience screen</td>
           <td><kbd>P</kbd></td>
         </tr>
         <tr>
-          <td>Winner spotlight & confetti</td>
+          <td>Winner spotlight and confetti</td>
           <td><kbd>W</kbd></td>
         </tr>
         <tr>
@@ -377,7 +573,7 @@
           <td><kbd>M</kbd></td>
         </tr>
         <tr>
-          <td>Reset all 4 teams to 0</td>
+          <td>Reset all 4 teams to 0 (panel asks first)</td>
           <td><kbd>Shift</kbd> + <kbd>R</kbd></td>
         </tr>
         <tr>
@@ -388,322 +584,453 @@
     </div>
   </div>
 
-  <div class="scoreboard">
-    <div class="column red" id="col-red">
-      <div class="buttons">
-        <div class="button-row">
-          <button data-team="red" data-pts="100">+100</button>
-          <button data-team="red" data-pts="10">+10</button>
-          <button data-team="red" data-pts="1">+1</button>
-        </div>
-        <div class="button-row">
-          <button data-team="red" data-pts="-100">-100</button>
-          <button data-team="red" data-pts="-10">-10</button>
-          <button data-team="red" data-pts="-1">-1</button>
-        </div>
-        <div class="button-row">
-          <button data-team="red" data-action="undo">Undo</button>
-          <button data-team="red" data-action="reset">Reset</button>
-        </div>
+  <!-- In-page panel: exact score entry and reset questions -->
+  <div id="panel-modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+    <div class="card">
+      <div id="panel-colorbar"></div>
+      <h2 id="panel-title">Set score</h2>
+      <p id="panel-desc"></p>
+      <div id="panel-input-wrap">
+        <label id="panel-label" for="panel-input">Exact score</label>
+        <input id="panel-input" type="text" inputmode="numeric" autocomplete="off"
+               autocapitalize="off" spellcheck="false" aria-describedby="panel-error" />
+        <p id="panel-error" role="alert"></p>
       </div>
-      <div class="score-container">
-        <div class="crown">👑</div>
-        <div class="score-wrapper" id="wrap-red">
-          <div class="score" id="red-score" title="Double-click to set exact score">0</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="column purple" id="col-purple">
-      <div class="buttons">
-        <div class="button-row">
-          <button data-team="purple" data-pts="100">+100</button>
-          <button data-team="purple" data-pts="10">+10</button>
-          <button data-team="purple" data-pts="1">+1</button>
-        </div>
-        <div class="button-row">
-          <button data-team="purple" data-pts="-100">-100</button>
-          <button data-team="purple" data-pts="-10">-10</button>
-          <button data-team="purple" data-pts="-1">-1</button>
-        </div>
-        <div class="button-row">
-          <button data-team="purple" data-action="undo">Undo</button>
-          <button data-team="purple" data-action="reset">Reset</button>
-        </div>
-      </div>
-      <div class="score-container">
-        <div class="crown">👑</div>
-        <div class="score-wrapper" id="wrap-purple">
-          <div class="score" id="purple-score" title="Double-click to set exact score">0</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="column yellow" id="col-yellow">
-      <div class="buttons">
-        <div class="button-row">
-          <button data-team="yellow" data-pts="100">+100</button>
-          <button data-team="yellow" data-pts="10">+10</button>
-          <button data-team="yellow" data-pts="1">+1</button>
-        </div>
-        <div class="button-row">
-          <button data-team="yellow" data-pts="-100">-100</button>
-          <button data-team="yellow" data-pts="-10">-10</button>
-          <button data-team="yellow" data-pts="-1">-1</button>
-        </div>
-        <div class="button-row">
-          <button data-team="yellow" data-action="undo">Undo</button>
-          <button data-team="yellow" data-action="reset">Reset</button>
-        </div>
-      </div>
-      <div class="score-container">
-        <div class="crown">👑</div>
-        <div class="score-wrapper" id="wrap-yellow">
-          <div class="score" id="yellow-score" title="Double-click to set exact score">0</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="column green" id="col-green">
-      <div class="buttons">
-        <div class="button-row">
-          <button data-team="green" data-pts="100">+100</button>
-          <button data-team="green" data-pts="10">+10</button>
-          <button data-team="green" data-pts="1">+1</button>
-        </div>
-        <div class="button-row">
-          <button data-team="green" data-pts="-100">-100</button>
-          <button data-team="green" data-pts="-10">-10</button>
-          <button data-team="green" data-pts="-1">-1</button>
-        </div>
-        <div class="button-row">
-          <button data-team="green" data-action="undo">Undo</button>
-          <button data-team="green" data-action="reset">Reset</button>
-        </div>
-      </div>
-      <div class="score-container">
-        <div class="crown">👑</div>
-        <div class="score-wrapper" id="wrap-green">
-          <div class="score" id="green-score" title="Double-click to set exact score">0</div>
-        </div>
+      <div class="panel-actions">
+        <button id="panel-cancel" type="button">Cancel</button>
+        <button id="panel-confirm" type="button">Set</button>
       </div>
     </div>
   </div>
 
+  <div class="scoreboard" id="scoreboard"></div>
+
   <script>
-    const teams = ['red', 'purple', 'yellow', 'green'];
-    const STORAGE_KEY = 'lst_scoreboard_v2';
-    const IMG_CACHE_KEY = 'lst_scoreboard_imgs_v1';
-    const isAudienceWindow = new URLSearchParams(window.location.search).get('audience') === '1';
+    'use strict';
+
+    var TEAMS = [
+      { id: 'red',    label: 'RED',    color: '#c0524d', img: 'https://www.lstyoungkhl.edu.hk/sites/default/files/ExamTimer/score/1.png' },
+      { id: 'purple', label: 'PURPLE', color: '#5a3275', img: 'https://www.lstyoungkhl.edu.hk/sites/default/files/ExamTimer/score/2.png' },
+      { id: 'yellow', label: 'YELLOW', color: '#e1b970', img: 'https://www.lstyoungkhl.edu.hk/sites/default/files/ExamTimer/score/3.png' },
+      { id: 'green',  label: 'GREEN',  color: '#588849', img: 'https://www.lstyoungkhl.edu.hk/sites/default/files/ExamTimer/score/4.png' }
+    ];
+    var TEAM_IDS = TEAMS.map(function (t) { return t.id; });
+    var TEAM_BY_ID = {};
+    TEAMS.forEach(function (t) { TEAM_BY_ID[t.id] = t; });
+
+    var STORAGE_KEY = 'lst_scoreboard_v2';
+    var WINNER_KEY = 'lst_scoreboard_winner_v1';
+    var IMG_CACHE_KEY = 'lst_scoreboard_imgs_v2';
+    var IMG_CACHE_OLD_KEY = 'lst_scoreboard_imgs_v1';
+    var IMG_MAX_BYTES = 900 * 1024;
+    var IMG_REFRESH_MS = 30 * 24 * 60 * 60 * 1000;
+    var HISTORY_LIMIT = 100;
+
+    var isAudienceWindow = false;
+    try {
+      isAudienceWindow = new URLSearchParams(window.location.search).get('audience') === '1';
+    } catch (e) { isAudienceWindow = false; }
+
+    var reducedMotion = false;
+    try {
+      reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch (e) { reducedMotion = false; }
+
+    /* ---------- State loading with validation ---------- */
+
+    function validScore(value) {
+      var n = Number(value);
+      if (!isFinite(n)) return 0;
+      return Math.trunc(n);
+    }
+
+    function sanitizeState(raw) {
+      var out = {};
+      TEAM_IDS.forEach(function (id) {
+        out[id] = raw && typeof raw === 'object' ? validScore(raw[id]) : 0;
+      });
+      return out;
+    }
+
+    function loadState() {
+      try {
+        var raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return sanitizeState(null);
+        return sanitizeState(JSON.parse(raw));
+      } catch (e) {
+        return sanitizeState(null);
+      }
+    }
+
+    function loadWinner() {
+      try {
+        return localStorage.getItem(WINNER_KEY) === '1';
+      } catch (e) {
+        return false;
+      }
+    }
+
+    var state = loadState();
+    var winnerMode = loadWinner();
+    var displayed = {};
+    TEAM_IDS.forEach(function (id) { displayed[id] = state[id]; });
+    var animFrames = {};
+    var isMuted = false;
+
+    /* ---------- Build columns ---------- */
+
+    var scoreboardEl = document.getElementById('scoreboard');
+    var scoreEls = {};
+    var colEls = {};
+    var wrapEls = {};
+
+    TEAMS.forEach(function (team) {
+      var col = document.createElement('div');
+      col.className = 'column ' + team.id;
+      col.id = 'col-' + team.id;
+
+      var buttons = document.createElement('div');
+      buttons.className = 'buttons';
+
+      var rows = [
+        [{ pts: 100 }, { pts: 10 }, { pts: 1 }],
+        [{ pts: -100 }, { pts: -10 }, { pts: -1 }],
+        [{ action: 'undo', text: 'Undo' }, { action: 'reset', text: 'Reset' }]
+      ];
+
+      rows.forEach(function (row) {
+        var rowEl = document.createElement('div');
+        rowEl.className = 'button-row';
+        row.forEach(function (spec) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.team = team.id;
+          if (spec.pts !== undefined) {
+            btn.dataset.pts = String(spec.pts);
+            btn.textContent = (spec.pts > 0 ? '+' : '') + spec.pts;
+            btn.setAttribute('aria-label', team.label + ' ' + btn.textContent + ' points');
+          } else {
+            btn.dataset.action = spec.action;
+            btn.textContent = spec.text;
+            btn.setAttribute('aria-label', spec.text + ' ' + team.label);
+          }
+          rowEl.appendChild(btn);
+        });
+        buttons.appendChild(rowEl);
+      });
+
+      var container = document.createElement('div');
+      container.className = 'score-container';
+
+      var crown = document.createElement('div');
+      crown.className = 'crown';
+      crown.textContent = '👑';
+      crown.setAttribute('aria-hidden', 'true');
+
+      var wrap = document.createElement('div');
+      wrap.className = 'score-wrapper';
+      wrap.id = 'wrap-' + team.id;
+
+      var score = document.createElement('div');
+      score.className = 'score';
+      score.id = team.id + '-score';
+      score.textContent = String(state[team.id]);
+      score.title = 'Double-click to set exact score';
+      score.tabIndex = 0;
+      score.setAttribute('role', 'button');
+      score.setAttribute('aria-label', team.label + ' score ' + state[team.id] + '. Activate to set exact score.');
+
+      wrap.appendChild(score);
+      container.appendChild(crown);
+      container.appendChild(wrap);
+      col.appendChild(buttons);
+      col.appendChild(container);
+      scoreboardEl.appendChild(col);
+
+      scoreEls[team.id] = score;
+      colEls[team.id] = col;
+      wrapEls[team.id] = wrap;
+    });
+
+    if (winnerMode) document.body.classList.add('winner-mode');
 
     if (isAudienceWindow) {
       document.body.classList.add('audience-mode');
+      /* Truly inert: disabled and out of tab order, not just invisible. */
+      var controls = scoreboardEl.querySelectorAll('button');
+      controls.forEach(function (btn) {
+        btn.disabled = true;
+        btn.tabIndex = -1;
+      });
+      TEAM_IDS.forEach(function (id) {
+        scoreEls[id].tabIndex = -1;
+        scoreEls[id].removeAttribute('role');
+        scoreEls[id].style.cursor = 'default';
+      });
+      var infoBtnEl = document.getElementById('info-btn');
+      infoBtnEl.disabled = true;
+      infoBtnEl.tabIndex = -1;
     }
 
-    let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
-      red: 0, purple: 0, yellow: 0, green: 0
-    };
-    const displayed = { ...state };
-    const animFrames = { red: null, purple: null, yellow: null, green: null };
-    const history = { red: [], purple: [], yellow: [], green: [] };
-    let isMuted = false;
+    /* ---------- Toast ---------- */
 
-    const scoreEls = {};
-    const colEls = {};
-    const wrapEls = {};
-    teams.forEach(t => {
-      scoreEls[t] = document.getElementById(t + '-score');
-      colEls[t] = document.getElementById('col-' + t);
-      wrapEls[t] = document.getElementById('wrap-' + t);
-    });
-
-    // Help Modal Controls
-    const helpModal = document.getElementById('help-modal');
-    const infoBtn = document.getElementById('info-btn');
-    const closeHelpBtn = document.getElementById('close-help');
-
-    function toggleHelp(force) {
-      if (isAudienceWindow) return;
-      helpModal.classList.toggle('open', force);
-    }
-
-    infoBtn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      toggleHelp();
-    });
-
-    closeHelpBtn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      toggleHelp(false);
-    });
-
-    helpModal.addEventListener('pointerdown', (e) => {
-      if (e.target === helpModal) toggleHelp(false);
-    });
-
-    // Toast notification helper
-    const toastEl = document.getElementById('toast');
-    let toastTimer = null;
+    var toastEl = document.getElementById('toast');
+    var toastTimer = null;
     function showToast(msg) {
       if (isAudienceWindow) return;
       toastEl.textContent = msg;
       toastEl.classList.add('show');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+      toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2200);
     }
 
-    // Offline Image Caching
-    const imageUrls = {
-      red: 'https://www.lstyoungkhl.edu.hk/sites/default/files/ExamTimer/score/1.png',
-      purple: 'https://www.lstyoungkhl.edu.hk/sites/default/files/ExamTimer/score/2.png',
-      yellow: 'https://www.lstyoungkhl.edu.hk/sites/default/files/ExamTimer/score/3.png',
-      green: 'https://www.lstyoungkhl.edu.hk/sites/default/files/ExamTimer/score/4.png'
-    };
+    /* ---------- Background images with bounded cache ----------
+       Cached copies are only fetched same-origin: cross-origin fetches of
+       the school images have no CORS grant, so they would fail noisily and
+       never cache. Cross-origin, the live URL shows and the browser HTTP
+       cache does the work. Same-origin hosting gets the localStorage copy. */
 
     function loadAndCacheImages() {
-      let cached = {};
-      try { cached = JSON.parse(localStorage.getItem(IMG_CACHE_KEY)) || {}; } catch (e) {}
+      try { localStorage.removeItem(IMG_CACHE_OLD_KEY); } catch (e) {}
 
-      teams.forEach(team => {
-        if (cached[team]) {
-          colEls[team].style.backgroundImage = `url('${cached[team]}')`;
-        } else {
-          colEls[team].style.backgroundImage = `url('${imageUrls[team]}')`;
-          fetch(imageUrls[team])
-            .then(r => r.blob())
-            .then(blob => new Promise(res => {
-              const reader = new FileReader();
-              reader.onloadend = () => res(reader.result);
-              reader.readAsDataURL(blob);
-            }))
-            .then(dataUrl => {
-              try {
-                const latest = JSON.parse(localStorage.getItem(IMG_CACHE_KEY)) || {};
-                latest[team] = dataUrl;
-                localStorage.setItem(IMG_CACHE_KEY, JSON.stringify(latest));
-              } catch (e) {}
-            })
-            .catch(() => {});
+      var cached = {};
+      try {
+        var parsed = JSON.parse(localStorage.getItem(IMG_CACHE_KEY));
+        if (parsed && typeof parsed === 'object') cached = parsed;
+      } catch (e) { cached = {}; }
+
+      var now = Date.now();
+
+      TEAMS.forEach(function (team) {
+        var entry = cached[team.id];
+        var fresh = entry && entry.url === team.img && entry.dataUrl &&
+          typeof entry.ts === 'number' && (now - entry.ts) < IMG_REFRESH_MS;
+
+        if (fresh) {
+          colEls[team.id].style.backgroundImage = "url('" + entry.dataUrl + "')";
+          return;
         }
+
+        /* Live URL always displays, whatever the cache does. */
+        colEls[team.id].style.backgroundImage = "url('" + team.img + "')";
+
+        var sameOrigin = false;
+        try {
+          sameOrigin = new URL(team.img).origin === window.location.origin;
+        } catch (e) { sameOrigin = false; }
+        if (!sameOrigin || typeof fetch !== 'function') return;
+
+        fetch(team.img)
+          .then(function (r) {
+            if (!r.ok) throw new Error('image fetch failed');
+            return r.blob();
+          })
+          .then(function (blob) {
+            if (blob.size > IMG_MAX_BYTES) return null;
+            return new Promise(function (resolve) {
+              var reader = new FileReader();
+              reader.onloadend = function () { resolve(reader.result); };
+              reader.onerror = function () { resolve(null); };
+              reader.readAsDataURL(blob);
+            });
+          })
+          .then(function (dataUrl) {
+            if (!dataUrl) return;
+            try {
+              var latest = {};
+              try {
+                var p = JSON.parse(localStorage.getItem(IMG_CACHE_KEY));
+                if (p && typeof p === 'object') latest = p;
+              } catch (e2) { latest = {}; }
+              latest[team.id] = { url: team.img, ts: Date.now(), dataUrl: dataUrl };
+              localStorage.setItem(IMG_CACHE_KEY, JSON.stringify(latest));
+            } catch (e3) { /* quota: live URL keeps showing */ }
+          })
+          .catch(function () { /* live URL keeps showing */ });
       });
     }
     loadAndCacheImages();
 
-    // Dual-Window Sync via BroadcastChannel
-    const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('lst_scoreboard_sync') : null;
-    if (channel) {
-      channel.onmessage = (e) => {
-        if (e.data && e.data.type === 'SYNC') {
-          const prev = { ...state };
-          state = e.data.state;
-          if (e.data.winnerMode !== undefined) {
-            document.body.classList.toggle('winner-mode', e.data.winnerMode);
-            if (e.data.winnerMode) launchConfetti();
-          }
-          teams.forEach(t => {
-            if (state[t] !== prev[t]) {
-              const delta = state[t] - prev[t];
-              spawnDeltaBadge(t, delta);
-              animateNumber(t, state[t]);
-            }
-          });
-          updateLeaders();
-        }
-      };
+    /* ---------- Persistence and sync ---------- */
+
+    var channel = null;
+    try {
+      if ('BroadcastChannel' in window) channel = new BroadcastChannel('lst_scoreboard_sync');
+    } catch (e) { channel = null; }
+
+    var saveTimer = null;
+
+    function saveNow() {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      try { localStorage.setItem(WINNER_KEY, winnerMode ? '1' : '0'); } catch (e) {}
     }
 
-    let saveTimer = null;
-    function broadcastAndSave(winnerMode) {
+    function broadcastAndSave(withConfetti) {
       if (channel) {
-        channel.postMessage({ type: 'SYNC', state, winnerMode });
+        try {
+          channel.postMessage({
+            type: 'SYNC',
+            state: state,
+            winnerMode: winnerMode,
+            confetti: !!withConfetti
+          });
+        } catch (e) {}
       }
       clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-      }, 250);
+      saveTimer = setTimeout(saveNow, 250);
     }
 
-    // Web Audio Chimes
-    let audioCtx = null;
+    /* Flush the debounced save before the page goes away. */
+    window.addEventListener('beforeunload', saveNow);
+    window.addEventListener('pagehide', saveNow);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') saveNow();
+    });
+
+    function applyRemoteState(nextState, nextWinner, withConfetti) {
+      var prev = {};
+      TEAM_IDS.forEach(function (id) { prev[id] = state[id]; });
+      state = sanitizeState(nextState);
+
+      if (typeof nextWinner === 'boolean' && nextWinner !== winnerMode) {
+        winnerMode = nextWinner;
+        document.body.classList.toggle('winner-mode', winnerMode);
+        if (winnerMode && withConfetti) launchConfetti();
+      }
+
+      TEAM_IDS.forEach(function (id) {
+        if (state[id] !== prev[id]) {
+          spawnDeltaBadge(id, state[id] - prev[id]);
+          animateNumber(id, state[id]);
+        }
+      });
+      updateLeaders();
+    }
+
+    if (channel) {
+      channel.onmessage = function (e) {
+        var data = e.data;
+        if (!data || typeof data !== 'object') return;
+        if (data.type === 'REQUEST_STATE') {
+          /* Only the control window answers, with the latest state. */
+          if (!isAudienceWindow) {
+            try {
+              channel.postMessage({
+                type: 'SYNC',
+                state: state,
+                winnerMode: winnerMode,
+                confetti: false
+              });
+            } catch (err) {}
+          }
+        } else if (data.type === 'SYNC') {
+          applyRemoteState(data.state, data.winnerMode, data.confetti);
+        }
+      };
+
+      /* Audience windows opened late ask for the current state instead of
+         trusting whatever was in localStorage when they loaded. */
+      if (isAudienceWindow) {
+        try { channel.postMessage({ type: 'REQUEST_STATE' }); } catch (e) {}
+      }
+    }
+
+    /* Fallback sync where BroadcastChannel is unavailable. */
+    window.addEventListener('storage', function (e) {
+      if (e.key === STORAGE_KEY && e.newValue) {
+        try {
+          applyRemoteState(JSON.parse(e.newValue), winnerMode, false);
+        } catch (err) {}
+      } else if (e.key === WINNER_KEY) {
+        var nextWinner = e.newValue === '1';
+        if (nextWinner !== winnerMode) {
+          winnerMode = nextWinner;
+          document.body.classList.toggle('winner-mode', winnerMode);
+          if (winnerMode) launchConfetti();
+        }
+      }
+    });
+
+    /* ---------- Sound ---------- */
+
+    var audioCtx = null;
     function playTone(type) {
       if (isMuted || isAudienceWindow) return;
       try {
-        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (!audioCtx) {
+          var Ctor = window.AudioContext || window.webkitAudioContext;
+          if (!Ctor) return;
+          audioCtx = new Ctor();
+        }
         if (audioCtx.state === 'suspended') audioCtx.resume();
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
+        var now = audioCtx.currentTime;
 
-        const now = audioCtx.currentTime;
+        function note(freqFrom, freqTo, wave, startAt, dur) {
+          var osc = audioCtx.createOscillator();
+          var gain = audioCtx.createGain();
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.type = wave;
+          osc.frequency.setValueAtTime(freqFrom, startAt);
+          if (freqTo && freqTo !== freqFrom) {
+            osc.frequency.exponentialRampToValueAtTime(freqTo, startAt + dur * 0.8);
+          }
+          gain.gain.setValueAtTime(0.12, startAt);
+          gain.gain.exponentialRampToValueAtTime(0.001, startAt + dur);
+          osc.start(startAt);
+          osc.stop(startAt + dur);
+        }
+
         if (type === 'up') {
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(523.25, now);
-          osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.1);
-          gain.gain.setValueAtTime(0.12, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-          osc.start(now);
-          osc.stop(now + 0.12);
+          note(523.25, 783.99, 'sine', now, 0.12);
         } else if (type === 'down') {
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(329.63, now);
-          osc.frequency.exponentialRampToValueAtTime(220.00, now + 0.12);
-          gain.gain.setValueAtTime(0.12, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-          osc.start(now);
-          osc.stop(now + 0.14);
+          note(329.63, 220.0, 'triangle', now, 0.14);
         } else if (type === 'fanfare') {
-          [523.25, 659.25, 783.99, 1046.50].forEach((freq, idx) => {
-            const o = audioCtx.createOscillator();
-            const g = audioCtx.createGain();
-            o.connect(g);
-            g.connect(audioCtx.destination);
-            o.type = 'triangle';
-            o.frequency.setValueAtTime(freq, now + idx * 0.08);
-            g.gain.setValueAtTime(0.12, now + idx * 0.08);
-            g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.35);
-            o.start(now + idx * 0.08);
-            o.stop(now + idx * 0.08 + 0.35);
+          [523.25, 659.25, 783.99, 1046.5].forEach(function (freq, idx) {
+            note(freq, freq, 'triangle', now + idx * 0.08, 0.35);
           });
         } else {
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(261.63, now);
-          gain.gain.setValueAtTime(0.1, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-          osc.start(now);
-          osc.stop(now + 0.15);
+          note(261.63, 261.63, 'sine', now, 0.15);
         }
       } catch (e) {}
     }
 
-    // Rolling Number Counter & Floating Delta Indicator
+    /* ---------- Score display ---------- */
+
     function animateNumber(team, target) {
+      var el = scoreEls[team];
+      el.setAttribute('aria-label',
+        TEAM_BY_ID[team].label + ' score ' + target + '. Activate to set exact score.');
+
       if (animFrames[team]) cancelAnimationFrame(animFrames[team]);
-      const start = displayed[team];
-      const diff = target - start;
-      if (diff === 0) {
-        scoreEls[team].textContent = target;
+
+      var start = displayed[team];
+      var diff = target - start;
+      if (diff === 0 || reducedMotion) {
+        displayed[team] = target;
+        el.textContent = String(target);
+        animFrames[team] = null;
         return;
       }
 
-      const el = scoreEls[team];
       el.classList.remove('score-update');
-      requestAnimationFrame(() => el.classList.add('score-update'));
+      requestAnimationFrame(function () { el.classList.add('score-update'); });
 
-      const duration = Math.abs(diff) >= 50 ? 240 : 120;
-      const startTime = performance.now();
+      var duration = Math.abs(diff) >= 50 ? 240 : 120;
+      var startTime = performance.now();
 
       function step(now) {
-        const progress = Math.min((now - startTime) / duration, 1);
-        const eased = 1 - Math.pow(1 - progress, 3);
+        var progress = Math.min((now - startTime) / duration, 1);
+        var eased = 1 - Math.pow(1 - progress, 3);
         displayed[team] = Math.round(start + diff * eased);
-        el.textContent = displayed[team];
+        el.textContent = String(displayed[team]);
         if (progress < 1) {
           animFrames[team] = requestAnimationFrame(step);
         } else {
           displayed[team] = target;
-          el.textContent = target;
+          el.textContent = String(target);
           animFrames[team] = null;
         }
       }
@@ -712,91 +1039,373 @@
 
     function spawnDeltaBadge(team, delta) {
       if (!delta) return;
-      const badge = document.createElement('div');
+      var badge = document.createElement('div');
       badge.className = 'delta-badge' + (delta < 0 ? ' negative' : '');
-      badge.textContent = delta > 0 ? `+${delta}` : `${delta}`;
+      badge.textContent = delta > 0 ? '+' + delta : String(delta);
       wrapEls[team].appendChild(badge);
-      setTimeout(() => badge.remove(), 750);
+      setTimeout(function () { badge.remove(); }, reducedMotion ? 900 : 750);
+    }
+
+    function leaderIds() {
+      var maxScore = Math.max.apply(null, TEAM_IDS.map(function (id) { return state[id]; }));
+      if (maxScore === 0) return [];
+      return TEAM_IDS.filter(function (id) { return state[id] === maxScore; });
     }
 
     function updateLeaders() {
-      const maxScore = Math.max(...teams.map(t => state[t]));
-      teams.forEach(team => {
-        colEls[team].classList.toggle('leader', maxScore > 0 && state[team] === maxScore);
+      var leaders = leaderIds();
+      TEAM_IDS.forEach(function (id) {
+        colEls[id].classList.toggle('leader', leaders.indexOf(id) !== -1);
       });
     }
 
-    function applyScoreChange(team, newVal, soundType = null) {
-      const delta = newVal - state[team];
+    /* ---------- Unified history: global undo and per-team undo ----------
+       One undo stack serves both. A single-team entry records that team prev/next.
+       An all-team reset is one entry covering all four teams; undoing one
+       team out of it marks that team done inside the entry, so a later
+       global undo restores only the teams not already restored. */
+
+    var undoStack = [];
+
+    function pushHistory(entry) {
+      undoStack.push(entry);
+      if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
+    }
+
+    function renderTeamChange(team, newVal, soundType) {
+      var delta = newVal - state[team];
       state[team] = newVal;
       spawnDeltaBadge(team, delta);
       animateNumber(team, newVal);
       updateLeaders();
-      broadcastAndSave();
+      broadcastAndSave(false);
       if (soundType) playTone(soundType);
     }
 
-    // Instant Pointerdown Button Handling
-    document.querySelector('.scoreboard').addEventListener('pointerdown', (e) => {
-      if (isAudienceWindow) return;
-      const btn = e.target.closest('button');
-      if (!btn) return;
-      e.preventDefault();
+    function changeSingleScore(team, newVal, label) {
+      if (newVal === state[team]) return false;
+      pushHistory({ kind: 'single', team: team, prev: state[team], next: newVal, label: label });
+      var sound = newVal > state[team] ? 'up' : 'down';
+      if (label === 'reset') sound = 'reset';
+      renderTeamChange(team, newVal, sound);
+      return true;
+    }
 
-      const team = btn.dataset.team;
-      if (btn.dataset.pts) {
-        const points = parseInt(btn.dataset.pts, 10);
-        history[team].push(state[team]);
-        applyScoreChange(team, state[team] + points, points > 0 ? 'up' : 'down');
-      } else if (btn.dataset.action === 'undo') {
-        if (history[team].length === 0) return;
-        applyScoreChange(team, history[team].pop(), 'reset');
-      } else if (btn.dataset.action === 'reset') {
-        if (state[team] === 0) return;
-        setTimeout(() => {
-          if (confirm(`Reset ${team.toUpperCase()} score to 0?`)) {
-            history[team].push(state[team]);
-            applyScoreChange(team, 0, 'reset');
-          }
-        }, 0);
+    function resetAllScores() {
+      var prev = {};
+      var anyNonZero = false;
+      TEAM_IDS.forEach(function (id) {
+        prev[id] = state[id];
+        if (state[id] !== 0) anyNonZero = true;
+      });
+      if (!anyNonZero) {
+        showToast('All scores are already 0');
+        return;
+      }
+      pushHistory({ kind: 'all', prev: prev, undone: {} });
+
+      TEAM_IDS.forEach(function (id) {
+        var delta = 0 - state[id];
+        state[id] = 0;
+        spawnDeltaBadge(id, delta);
+        animateNumber(id, 0);
+      });
+      winnerMode = false;
+      document.body.classList.remove('winner-mode');
+      updateLeaders();
+      broadcastAndSave(false);
+      playTone('reset');
+      showToast('All scores reset');
+    }
+
+    function undoGlobal() {
+      if (undoStack.length === 0) {
+        showToast('Nothing to undo');
+        return;
+      }
+      var entry = undoStack.pop();
+
+      if (entry.kind === 'single') {
+        renderTeamChange(entry.team, entry.prev, 'reset');
+        showToast('Undid ' + TEAM_BY_ID[entry.team].label + ' ' + entry.label);
+        return;
+      }
+
+      /* All-team reset: restore every team not already restored singly. */
+      var restored = [];
+      TEAM_IDS.forEach(function (id) {
+        if (entry.undone[id]) return;
+        var delta = entry.prev[id] - state[id];
+        state[id] = entry.prev[id];
+        spawnDeltaBadge(id, delta);
+        animateNumber(id, state[id]);
+        restored.push(id);
+      });
+      updateLeaders();
+      broadcastAndSave(false);
+      playTone('reset');
+      showToast(restored.length === TEAM_IDS.length
+        ? 'Undid reset of all teams'
+        : 'Undid reset of remaining teams');
+    }
+
+    function undoTeam(team) {
+      for (var i = undoStack.length - 1; i >= 0; i--) {
+        var entry = undoStack[i];
+
+        if (entry.kind === 'single' && entry.team === team) {
+          undoStack.splice(i, 1);
+          renderTeamChange(team, entry.prev, 'reset');
+          showToast('Undid ' + TEAM_BY_ID[team].label + ' ' + entry.label);
+          return;
+        }
+
+        if (entry.kind === 'all' && !entry.undone[team]) {
+          entry.undone[team] = true;
+          var allDone = TEAM_IDS.every(function (id) { return entry.undone[id]; });
+          if (allDone) undoStack.splice(i, 1);
+          renderTeamChange(team, entry.prev[team], 'reset');
+          showToast('Undid ' + TEAM_BY_ID[team].label + ' reset');
+          return;
+        }
+      }
+      showToast('Nothing to undo for ' + TEAM_BY_ID[team].label);
+    }
+
+    /* ---------- In-page panel ---------- */
+
+    var panelModal = document.getElementById('panel-modal');
+    var panelColorbar = document.getElementById('panel-colorbar');
+    var panelTitle = document.getElementById('panel-title');
+    var panelDesc = document.getElementById('panel-desc');
+    var panelInputWrap = document.getElementById('panel-input-wrap');
+    var panelLabel = document.getElementById('panel-label');
+    var panelInput = document.getElementById('panel-input');
+    var panelError = document.getElementById('panel-error');
+    var panelCancelBtn = document.getElementById('panel-cancel');
+    var panelConfirmBtn = document.getElementById('panel-confirm');
+
+    var panelState = null; /* { type: 'exact'|'reset-one'|'reset-all', team } */
+    var panelReturnFocus = null;
+
+    function panelIsOpen() {
+      return panelModal.classList.contains('open');
+    }
+
+    function openPanel(config, returnFocusEl) {
+      if (isAudienceWindow) return;
+      panelState = config;
+      panelReturnFocus = returnFocusEl || document.activeElement;
+
+      panelError.textContent = '';
+      panelError.classList.remove('show');
+      panelInput.removeAttribute('aria-invalid');
+
+      if (config.type === 'exact') {
+        var team = TEAM_BY_ID[config.team];
+        panelColorbar.style.background = team.color;
+        panelTitle.textContent = 'Set ' + team.label + ' score';
+        panelDesc.textContent = 'Enter the exact score for ' + team.label +
+          ' (whole number, negative allowed). Current score: ' + state[config.team] + '.';
+        panelLabel.textContent = team.label + ' exact score';
+        panelInputWrap.style.display = '';
+        panelInput.value = String(state[config.team]);
+        panelConfirmBtn.textContent = 'Set';
+        panelConfirmBtn.classList.remove('danger');
+      } else if (config.type === 'reset-one') {
+        var oneTeam = TEAM_BY_ID[config.team];
+        panelColorbar.style.background = oneTeam.color;
+        panelTitle.textContent = 'Reset ' + oneTeam.label + '?';
+        panelDesc.textContent = oneTeam.label + ' score goes from ' +
+          state[config.team] + ' to 0. Ctrl+Z can undo this.';
+        panelInputWrap.style.display = 'none';
+        panelConfirmBtn.textContent = 'Reset';
+        panelConfirmBtn.classList.add('danger');
+      } else {
+        panelColorbar.style.background =
+          'linear-gradient(to right, #c0524d 0 25%, #5a3275 25% 50%, #e1b970 50% 75%, #588849 75% 100%)';
+        panelTitle.textContent = 'Reset all teams?';
+        panelDesc.textContent = 'All 4 teams go to 0 (now RED ' + state.red +
+          ', PURPLE ' + state.purple + ', YELLOW ' + state.yellow +
+          ', GREEN ' + state.green + '). Ctrl+Z can undo this.';
+        panelInputWrap.style.display = 'none';
+        panelConfirmBtn.textContent = 'Reset all';
+        panelConfirmBtn.classList.add('danger');
+      }
+
+      panelModal.classList.add('open');
+
+      if (config.type === 'exact') {
+        panelInput.focus();
+        panelInput.select();
+      } else {
+        panelConfirmBtn.focus();
+      }
+    }
+
+    function closePanel() {
+      panelModal.classList.remove('open');
+      panelState = null;
+      if (panelReturnFocus && document.contains(panelReturnFocus) &&
+          typeof panelReturnFocus.focus === 'function') {
+        panelReturnFocus.focus();
+      }
+      panelReturnFocus = null;
+    }
+
+    function submitPanel() {
+      if (!panelState) return;
+      var config = panelState;
+
+      if (config.type === 'exact') {
+        var raw = panelInput.value.trim();
+        if (!/^-?\d+$/.test(raw)) {
+          panelError.textContent = 'Please enter a whole number, for example 250 or -30.';
+          panelError.classList.add('show');
+          panelInput.setAttribute('aria-invalid', 'true');
+          panelInput.focus();
+          panelInput.select();
+          return;
+        }
+        var parsed = parseInt(raw, 10);
+        if (!isFinite(parsed) || Math.abs(parsed) > 999999999) {
+          panelError.textContent = 'That number is too large. Please enter a smaller score.';
+          panelError.classList.add('show');
+          panelInput.setAttribute('aria-invalid', 'true');
+          panelInput.focus();
+          panelInput.select();
+          return;
+        }
+        var teamId = config.team;
+        closePanel();
+        if (parsed === state[teamId]) {
+          showToast(TEAM_BY_ID[teamId].label + ' score unchanged (' + parsed + ')');
+        } else {
+          changeSingleScore(teamId, parsed, 'set to ' + parsed);
+          showToast(TEAM_BY_ID[teamId].label + ' set to ' + parsed);
+        }
+        return;
+      }
+
+      if (config.type === 'reset-one') {
+        var resetTeam = config.team;
+        closePanel();
+        if (state[resetTeam] === 0) {
+          showToast(TEAM_BY_ID[resetTeam].label + ' is already 0');
+        } else {
+          changeSingleScore(resetTeam, 0, 'reset');
+          showToast(TEAM_BY_ID[resetTeam].label + ' reset to 0');
+        }
+        return;
+      }
+
+      closePanel();
+      resetAllScores();
+    }
+
+    panelConfirmBtn.addEventListener('click', submitPanel);
+    panelCancelBtn.addEventListener('click', closePanel);
+    panelModal.addEventListener('pointerdown', function (e) {
+      if (e.target === panelModal) closePanel();
+    });
+    panelInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        submitPanel();
+      }
+    });
+    panelInput.addEventListener('input', function () {
+      panelError.classList.remove('show');
+      panelInput.removeAttribute('aria-invalid');
+    });
+
+    /* Keep Tab inside an open overlay so it cannot reach score buttons. */
+    function trapTab(container, e) {
+      var focusables = container.querySelectorAll(
+        'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])');
+      var visible = [];
+      focusables.forEach(function (el) {
+        if (el.offsetParent !== null || el === document.activeElement) visible.push(el);
+      });
+      if (visible.length === 0) return;
+      var first = visible[0];
+      var last = visible[visible.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+
+    panelModal.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closePanel();
+      } else if (e.key === 'Tab') {
+        trapTab(panelModal, e);
       }
     });
 
-    // Double-click score to enter exact custom value
-    teams.forEach(team => {
-      scoreEls[team].addEventListener('dblclick', () => {
-        if (isAudienceWindow) return;
-        const input = prompt(`Enter exact score for ${team.toUpperCase()}:`, state[team]);
-        if (input === null) return;
-        const parsed = parseInt(input.trim(), 10);
-        if (!isNaN(parsed) && parsed !== state[team]) {
-          history[team].push(state[team]);
-          applyScoreChange(team, parsed, parsed > state[team] ? 'up' : 'down');
+    /* ---------- Help modal ---------- */
+
+    var helpModal = document.getElementById('help-modal');
+    var infoBtn = document.getElementById('info-btn');
+    var closeHelpBtn = document.getElementById('close-help');
+    var helpReturnFocus = null;
+
+    function helpIsOpen() {
+      return helpModal.classList.contains('open');
+    }
+
+    function toggleHelp(force) {
+      if (isAudienceWindow) return;
+      var open = typeof force === 'boolean' ? force : !helpIsOpen();
+      if (open === helpIsOpen()) return;
+      if (open) {
+        helpReturnFocus = document.activeElement;
+        helpModal.classList.add('open');
+        closeHelpBtn.focus();
+      } else {
+        helpModal.classList.remove('open');
+        if (helpReturnFocus && document.contains(helpReturnFocus) &&
+            typeof helpReturnFocus.focus === 'function') {
+          helpReturnFocus.focus();
         }
-      });
+        helpReturnFocus = null;
+      }
+    }
+
+    infoBtn.addEventListener('click', function () { toggleHelp(); });
+    closeHelpBtn.addEventListener('click', function () { toggleHelp(false); });
+    helpModal.addEventListener('pointerdown', function (e) {
+      if (e.target === helpModal) toggleHelp(false);
+    });
+    helpModal.addEventListener('keydown', function (e) {
+      if (e.key === 'Tab') trapTab(helpModal, e);
     });
 
-    // Confetti Burst
-    const canvas = document.getElementById('confetti-canvas');
-    const ctx = canvas.getContext('2d');
-    let particles = [];
-    let confettiAnim = null;
+    /* ---------- Confetti ---------- */
+
+    var canvas = document.getElementById('confetti-canvas');
+    var ctx = canvas.getContext('2d');
+    var particles = [];
+    var confettiAnim = null;
 
     function launchConfetti() {
+      if (reducedMotion) return;
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
-      const colors = ['#ffffff', '#ffd700', '#ff6b6b', '#4ecdc4', '#ffe66d'];
-      const maxScore = Math.max(...teams.map(t => state[t]));
-
-      const leaderIndices = teams
-        .map((t, i) => (maxScore > 0 && state[t] === maxScore ? i : -1))
-        .filter(i => i !== -1);
-      const targetCols = leaderIndices.length ? leaderIndices : [0, 1, 2, 3];
+      var colors = ['#ffffff', '#ffd700', '#ff6b6b', '#4ecdc4', '#ffe66d'];
+      var leaders = leaderIds();
+      var targetIds = leaders.length ? leaders : TEAM_IDS;
+      var targetCols = targetIds.map(function (id) { return TEAM_IDS.indexOf(id); });
 
       particles = [];
-      for (let i = 0; i < 160; i++) {
-        const colIdx = targetCols[i % targetCols.length];
-        const colWidth = canvas.width / 4;
+      for (var i = 0; i < 160; i++) {
+        var colIdx = targetCols[i % targetCols.length];
+        var colWidth = canvas.width / 4;
         particles.push({
           x: colIdx * colWidth + Math.random() * colWidth,
           y: -20 - Math.random() * canvas.height * 0.5,
@@ -813,8 +1422,8 @@
       if (confettiAnim) cancelAnimationFrame(confettiAnim);
       function renderConfetti() {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        let active = 0;
-        particles.forEach(p => {
+        var active = 0;
+        particles.forEach(function (p) {
           p.x += p.vx;
           p.y += p.vy;
           p.rot += p.vRot;
@@ -830,68 +1439,157 @@
           confettiAnim = requestAnimationFrame(renderConfetti);
         } else {
           ctx.clearRect(0, 0, canvas.width, canvas.height);
+          confettiAnim = null;
         }
       }
       confettiAnim = requestAnimationFrame(renderConfetti);
     }
 
-    // Keyboard Shortcuts
-    document.addEventListener('keydown', (e) => {
-      if (isAudienceWindow) return;
-      const key = e.key.toLowerCase();
+    /* ---------- Button activation ----------
+       pointerdown fires instantly for smartboards; the click that follows
+       the same press is swallowed so a press never counts twice. Keyboard
+       Enter/Space produce click only, so they still work exactly once. */
 
-      if (key === 'escape' && helpModal.classList.contains('open')) {
-        toggleHelp(false);
+    function activateButton(btn) {
+      var team = btn.dataset.team;
+      if (!team || !TEAM_BY_ID[team]) return;
+      if (btn.dataset.pts) {
+        var points = parseInt(btn.dataset.pts, 10);
+        changeSingleScore(team, state[team] + points, (points > 0 ? '+' : '') + points);
+      } else if (btn.dataset.action === 'undo') {
+        undoTeam(team);
+      } else if (btn.dataset.action === 'reset') {
+        openPanel({ type: 'reset-one', team: team }, btn);
+      }
+    }
+
+    var lastPointerBtn = null;
+    var lastPointerTime = 0;
+
+    scoreboardEl.addEventListener('pointerdown', function (e) {
+      if (isAudienceWindow || panelIsOpen() || helpIsOpen()) return;
+      var btn = e.target.closest ? e.target.closest('button') : null;
+      if (!btn || btn.disabled) return;
+      e.preventDefault();
+      lastPointerBtn = btn;
+      lastPointerTime = Date.now();
+      activateButton(btn);
+    });
+
+    scoreboardEl.addEventListener('click', function (e) {
+      if (isAudienceWindow || panelIsOpen() || helpIsOpen()) return;
+      var btn = e.target.closest ? e.target.closest('button') : null;
+      if (!btn || btn.disabled) return;
+      if (btn === lastPointerBtn && Date.now() - lastPointerTime < 800) return;
+      activateButton(btn);
+    });
+
+    /* Double-click (or Enter/Space on a focused score) opens the panel. */
+    TEAM_IDS.forEach(function (team) {
+      scoreEls[team].addEventListener('dblclick', function () {
+        if (isAudienceWindow || panelIsOpen() || helpIsOpen()) return;
+        openPanel({ type: 'exact', team: team }, scoreEls[team]);
+      });
+      scoreEls[team].addEventListener('keydown', function (e) {
+        if (isAudienceWindow) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          if (!panelIsOpen() && !helpIsOpen()) {
+            openPanel({ type: 'exact', team: team }, scoreEls[team]);
+          }
+        }
+      });
+    });
+
+    /* ---------- Keyboard shortcuts ----------
+       Ctrl/Cmd/Alt combinations belong to the browser (Ctrl+P print,
+       Ctrl+F find) and never trigger board shortcuts. The one exception
+       is Ctrl/Cmd+Z, the global undo. */
+
+    document.addEventListener('keydown', function (e) {
+      if (isAudienceWindow) return;
+
+      /* Panels own the keyboard while open; background shortcuts stay off. */
+      if (panelIsOpen()) return;
+
+      if (helpIsOpen()) {
+        if (e.key === 'Escape' || e.key === '?') {
+          e.preventDefault();
+          toggleHelp(false);
+        }
         return;
       }
+
+      if (e.ctrlKey || e.metaKey) {
+        if (!e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          undoGlobal();
+        }
+        return;
+      }
+      if (e.altKey) return;
+
+      var target = e.target;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' || target.isContentEditable)) {
+        return;
+      }
+
+      var key = e.key.toLowerCase();
 
       if (e.key === '?' || e.key === '/') {
         toggleHelp();
       } else if (key === 'h') {
-        const hidden = document.body.classList.toggle('hide-controls');
-        showToast(hidden ? 'Controls Hidden (Press H to show)' : 'Controls Visible');
+        var hidden = document.body.classList.toggle('hide-controls');
+        showToast(hidden ? 'Controls hidden (press H to show)' : 'Controls visible');
       } else if (key === 'f') {
-        if (!document.fullscreenElement) {
-          document.documentElement.requestFullscreen().catch(() => {});
-        } else {
-          document.exitFullscreen().catch(() => {});
+        try {
+          if (!document.fullscreenElement) {
+            var req = document.documentElement.requestFullscreen();
+            if (req && typeof req.catch === 'function') {
+              req.catch(function () { showToast('Fullscreen is not available here'); });
+            }
+          } else {
+            var exit = document.exitFullscreen();
+            if (exit && typeof exit.catch === 'function') exit.catch(function () {});
+          }
+        } catch (err) {
+          showToast('Fullscreen is not available here');
         }
       } else if (key === 'm') {
         isMuted = !isMuted;
-        showToast(isMuted ? 'Sound Muted' : 'Sound Unmuted');
+        showToast(isMuted ? 'Sound muted' : 'Sound unmuted');
       } else if (key === 'w') {
-        const active = document.body.classList.toggle('winner-mode');
-        if (active) {
+        winnerMode = !winnerMode;
+        document.body.classList.toggle('winner-mode', winnerMode);
+        if (winnerMode) {
           launchConfetti();
           playTone('fanfare');
-          showToast('Winner Spotlight ON (Press W to exit)');
+          showToast('Winner spotlight ON (press W to exit)');
         } else {
-          showToast('Winner Spotlight OFF');
+          showToast('Winner spotlight OFF');
         }
-        broadcastAndSave(active);
+        broadcastAndSave(winnerMode);
       } else if (key === 'p') {
-        const url = new URL(window.location.href);
-        url.searchParams.set('audience', '1');
-        window.open(url.toString(), 'ScoreboardAudience', 'width=1280,height=720');
-        showToast('Opened Synced Audience Window');
-      } else if (key === 'r' && e.shiftKey) {
-        if (confirm('Reset ALL 4 teams to 0?')) {
-          teams.forEach(t => {
-            history[t].push(state[t]);
-            state[t] = 0;
-            animateNumber(t, 0);
-          });
-          document.body.classList.remove('winner-mode');
-          updateLeaders();
-          broadcastAndSave(false);
-          playTone('reset');
-          showToast('All Scores Reset');
+        try {
+          var url = new URL(window.location.href);
+          url.searchParams.set('audience', '1');
+          var win = window.open(url.toString(), 'ScoreboardAudience', 'width=1280,height=720');
+          showToast(win ? 'Opened synced audience window' : 'Audience window was blocked');
+        } catch (err) {
+          showToast('Audience window could not be opened');
         }
+      } else if (key === 'r' && e.shiftKey) {
+        openPanel({ type: 'reset-all' }, document.activeElement);
       }
     });
 
-    // Initial render
-    teams.forEach(t => { scoreEls[t].textContent = state[t]; });
+    /* ---------- Initial render ---------- */
+
+    TEAM_IDS.forEach(function (id) {
+      scoreEls[id].textContent = String(state[id]);
+      displayed[id] = state[id];
+    });
     updateLeaders();
   </script>
 </body>
