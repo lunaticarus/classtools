@@ -1,1232 +1,979 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Scoreboard</title>
-    <style>
-        /* Liquid Glass Tokens & Principles */
-        :root {
-            /* High Transparency Glass Fills */
-            --glass-bg-primary: rgba(255, 255, 255, 0.08);
-            --glass-bg-card: rgba(255, 255, 255, 0.06);
-            --glass-bg-hover: rgba(255, 255, 255, 0.18);
-            --glass-bg-input: rgba(255, 255, 255, 0.12);
-            
-            /* Glass border highlights */
-            --glass-border-light: rgba(255, 255, 255, 0.18);
-            --glass-border-strong: rgba(255, 255, 255, 0.3);
-            
-            /* Depth shadows */
-            --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
-            --glass-shadow-sm: 0 4px 16px 0 rgba(0, 0, 0, 0.25);
-            
-            /* Typography & High-Contrast Colors */
-            --text-main: #ffffff;
-            --text-sub: rgba(255, 255, 255, 0.85);
-            --text-muted: rgba(255, 255, 255, 0.65);
-            --accent-red: #ff453a;
-            --accent-green: #32d74b;
-            --accent-amber: #ffd60a;
-            
-            /* System Border Radius */
-            --radius-container: 20px;
-            --radius-element: 12px;
-            --radius-full: 9999px;
-        }
-
-        * { 
-            box-sizing: border-box; 
-            margin: 0; 
-            padding: 0; 
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background-color: #1f1c2c;
-            color: var(--text-main);
-            min-height: 100vh;
-            padding: 100px 20px 120px 20px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            overflow-x: hidden;
-            position: relative;
-            -webkit-font-smoothing: antialiased;
-        }
-
-        /* Fixed Background Container for Mobile Safari compatibility */
-        body::before {
-            content: "";
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            background: linear-gradient(135deg, #1f1c2c 0%, #928dab 50%, #2c3e50 100%);
-            z-index: -2;
-            pointer-events: none;
-            transform: translateZ(0);
-        }
-
-        /* Ambient Dynamic Background Canvas */
-        #liquidCanvas {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            z-index: -1;
-            pointer-events: none;
-            filter: blur(40px);
-            opacity: 0.75;
-            transform: translateZ(0);
-        }
-
-        /* Glass Header Container */
-        header {
-            position: fixed;
-            top: 16px;
-            left: 50%;
-            transform: translateX(-50%) translateZ(0);
-            width: calc(100% - 32px);
-            max-width: 760px;
-            height: 64px;
-            background: var(--glass-bg-primary);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
-            border: 1px solid var(--glass-border-light);
-            border-radius: var(--radius-container);
-            box-shadow: var(--glass-shadow-sm);
-            z-index: 900;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 0 20px;
-        }
-
-        .header-left {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            min-width: 0;
-        }
-
-        h1 {
-            font-size: 20px;
-            font-weight: 700;
-            color: var(--text-main);
-            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
-            letter-spacing: -0.3px;
-            white-space: nowrap;
-        }
-
-        /* Subtle Auto-Save Status Pill */
-        .sync-status {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 4px 10px;
-            border-radius: var(--radius-full);
-            background: rgba(255, 255, 255, 0.06);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            font-size: 11.5px;
-            font-weight: 500;
-            color: var(--text-sub);
-            opacity: 0;
-            transform: translateY(2px);
-            transition: opacity 0.35s ease, transform 0.35s ease;
-            pointer-events: none;
-            white-space: nowrap;
-        }
-
-        .sync-status.visible {
-            opacity: 1;
-            transform: translateY(0);
-        }
-
-        .sync-dot {
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: var(--text-muted);
-            flex-shrink: 0;
-        }
-
-        .sync-status.saving .sync-dot {
-            background: var(--accent-amber);
-            box-shadow: 0 0 8px var(--accent-amber);
-            animation: pulseDot 1s infinite ease-in-out;
-        }
-
-        .sync-status.saved .sync-dot {
-            background: var(--accent-green);
-            box-shadow: 0 0 6px rgba(50, 215, 75, 0.6);
-        }
-
-        .sync-status.error .sync-dot {
-            background: var(--accent-red);
-            box-shadow: 0 0 6px rgba(255, 69, 58, 0.6);
-        }
-
-        @keyframes pulseDot {
-            0%, 100% { opacity: 0.4; transform: scale(0.85); }
-            50% { opacity: 1; transform: scale(1.2); }
-        }
-
-        .top-nav { 
-            display: flex; 
-            gap: 8px; 
-            align-items: center; 
-            flex-shrink: 0;
-        }
-
-        /* Glass Button Component Specification */
-        .glass-btn {
-            background: var(--glass-bg-primary);
-            border: 1px solid var(--glass-border-light);
-            color: var(--text-main);
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            padding: 8px 14px;
-            border-radius: var(--radius-element);
-            backdrop-filter: blur(6px);
-            -webkit-backdrop-filter: blur(6px);
-            transform: translateZ(0);
-            transition: all 0.2s ease;
-            outline: none;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-            user-select: none;
-        }
-
-        .glass-btn:hover {
-            background: var(--glass-bg-hover);
-            border-color: var(--glass-border-strong);
-        }
-
-        .glass-btn:active {
-            transform: scale(0.96) translateZ(0);
-            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.2);
-        }
-
-        .glass-btn.btn-full {
-            width: 100%;
-            justify-content: center;
-            padding: 12px;
-            font-size: 15px;
-            border-radius: var(--radius-element);
-        }
-
-        /* Container Component Specification */
-        .glass-container {
-            width: 100%;
-            max-width: 620px;
-        }
-
-        /* Setup Accordion Container */
-        .setup-area {
-            background: var(--glass-bg-card);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            transform: translateZ(0);
-            border: 1px solid var(--glass-border-light);
-            border-radius: var(--radius-container);
-            box-shadow: var(--glass-shadow);
-            overflow: hidden;
-            max-height: 0;
-            padding: 0 20px;
-            margin-bottom: 0;
-            transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-            opacity: 0;
-            pointer-events: none;
-        }
-
-        .setup-area.open {
-            padding: 20px;
-            max-height: 520px;
-            margin-bottom: 20px;
-            opacity: 1;
-            pointer-events: auto;
-        }
-
-        /* Controls Specification (Inputs & Textareas) */
-        input[type="text"], textarea {
-            width: 100%;
-            margin-bottom: 12px;
-            background: var(--glass-bg-input);
-            border: 1px solid var(--glass-border-light);
-            border-radius: var(--radius-element);
-            padding: 12px 16px;
-            color: var(--text-main);
-            font-family: inherit;
-            font-size: 14px;
-            outline: none;
-            backdrop-filter: blur(6px);
-            -webkit-backdrop-filter: blur(6px);
-            transform: translateZ(0);
-            transition: all 0.2s ease;
-        }
-
-        input[type="text"]::placeholder, textarea::placeholder {
-            color: var(--text-muted);
-        }
-
-        input[type="text"]:focus, textarea:focus {
-            background: rgba(255, 255, 255, 0.2);
-            border-color: var(--glass-border-strong);
-            box-shadow: 0 0 10px rgba(255, 255, 255, 0.2);
-        }
-
-        /* Student Glass Card Container */
-        .student-row {
-            display: grid;
-            grid-template-columns: 36px 1fr 130px;
-            background: var(--glass-bg-card);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
-            transform: translateZ(0);
-            margin-bottom: 10px;
-            border-radius: var(--radius-element);
-            border: 1px solid var(--glass-border-light);
-            box-shadow: var(--glass-shadow-sm);
-            align-items: center;
-            padding: 10px 16px;
-            transition: all 0.25s ease;
-        }
-
-        .student-row:hover {
-            background: var(--glass-bg-hover);
-            border-color: var(--glass-border-strong);
-        }
-
-        .student-row.highlighted {
-            border: 1.5px solid var(--glass-border-strong);
-            box-shadow: 0 0 20px rgba(255, 255, 255, 0.4);
-            transform: scale(1.02) translateZ(0);
-            background: rgba(255, 255, 255, 0.22);
-            z-index: 10;
-        }
-
-        .student-row.absent {
-            opacity: 0.4;
-            filter: grayscale(1);
-        }
-
-        .attendance-toggle {
-            font-size: 16px;
-            cursor: pointer;
-            border: none;
-            background: transparent;
-            color: var(--text-muted);
-            transition: transform 0.2s ease;
-        }
-
-        .attendance-toggle:hover {
-            color: var(--text-main);
-            transform: scale(1.2);
-        }
-
-        .student-info {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            cursor: pointer;
-            user-select: none;
-        }
-
-        .student-name {
-            font-weight: 600;
-            font-size: 15px;
-            color: var(--text-main);
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-        }
-
-        .medal {
-            font-size: 18px;
-            width: 24px;
-            text-align: center;
-        }
-
-        .score-box {
-            display: flex;
-            align-items: center;
-            justify-content: flex-end;
-            gap: 6px;
-        }
-
-        .score-display {
-            font-size: 17px;
-            font-weight: 700;
-            width: 36px;
-            text-align: center;
-            color: var(--text-main);
-            cursor: pointer;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
-            transition: transform 0.15s ease;
-            user-select: none;
-        }
-
-        .score-display:hover {
-            transform: scale(1.15);
-        }
-
-        .points-btn {
-            width: 30px;
-            height: 30px;
-            border-radius: var(--radius-full);
-            border: 1px solid var(--glass-border-light);
-            background: var(--glass-bg-primary);
-            color: var(--text-main);
-            font-size: 16px;
-            font-weight: 600;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            backdrop-filter: blur(6px);
-            -webkit-backdrop-filter: blur(6px);
-            transform: translateZ(0);
-            transition: all 0.2s ease;
-            user-select: none;
-        }
-
-        .points-btn:hover {
-            background: var(--glass-bg-hover);
-            border-color: var(--glass-border-strong);
-        }
-
-        .points-btn:active {
-            transform: scale(0.92) translateZ(0);
-        }
-
-        /* 1. Class Switcher Hub */
-        .mode-hub {
-            position: fixed; 
-            bottom: 20px; 
-            left: 24px;
-            z-index: 1100;
-        }
-
-        .mode-trigger {
-            background: var(--glass-bg-primary);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
-            transform: translateZ(0);
-            padding: 8px 16px;
-            height: 38px;
-            display: inline-flex;
-            align-items: center;
-            border-radius: var(--radius-full);
-            border: 1px solid var(--glass-border-light);
-            box-shadow: var(--glass-shadow-sm);
-            font-weight: 600;
-            color: var(--text-main);
-            cursor: pointer;
-            font-size: 13.5px;
-            transition: all 0.2s ease;
-            user-select: none;
-        }
-
-        .mode-trigger:hover {
-            background: var(--glass-bg-hover);
-            border-color: var(--glass-border-strong);
-        }
-
-        .mode-options {
-            display: none;
-            position: absolute;
-            bottom: 46px;
-            left: 0;
-            flex-direction: column;
-            background: rgba(20, 20, 30, 0.75);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            transform: translateZ(0);
-            padding: 8px;
-            border-radius: var(--radius-container);
-            border: 1px solid var(--glass-border-light);
-            box-shadow: var(--glass-shadow);
-            min-width: 180px;
-            gap: 4px;
-        }
-
-        .mode-options.show { display: flex; }
-
-        .mode-link {
-            font-size: 13.5px;
-            font-weight: 600;
-            color: var(--text-main);
-            padding: 10px 14px;
-            border-radius: var(--radius-element);
-            cursor: pointer;
-            transition: background 0.2s ease;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            user-select: none;
-        }
-
-        .mode-link:hover {
-            background: var(--glass-bg-hover);
-        }
-
-        /* 2. Desktop Floating Dock & Mobile Hub */
-        .bottom-dock {
-            position: fixed;
-            bottom: 20px;
-            left: 50%;
-            transform: translateX(-50%) translateZ(0);
-            z-index: 1000;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            background: var(--glass-bg-primary);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            padding: 4px 12px;
-            height: 38px;
-            border-radius: var(--radius-full);
-            border: 1px solid var(--glass-border-light);
-            box-shadow: var(--glass-shadow);
-        }
-
-        .dock-btn {
-            background: transparent;
-            color: var(--text-main);
-            border: 1px solid transparent;
-            padding: 6px 12px;
-            border-radius: var(--radius-full);
-            font-weight: 600;
-            font-size: 13px;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            white-space: nowrap;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            text-shadow: 0 1px 2px rgba(0,0,0,0.2);
-            user-select: none;
-        }
-
-        .dock-btn:hover {
-            background: var(--glass-bg-hover);
-            border-color: var(--glass-border-light);
-        }
-
-        .dock-btn:active {
-            transform: scale(0.95);
-        }
-
-        .dock-btn.danger {
-            color: var(--accent-red);
-        }
-
-        .dock-btn.danger:hover {
-            background: rgba(255, 69, 58, 0.22);
-            border-color: rgba(255, 69, 58, 0.4);
-        }
-
-        .dock-divider {
-            width: 1px;
-            height: 18px;
-            background: var(--glass-border-light);
-            margin: 0 2px;
-        }
-
-        .mobile-actions-hub {
-            display: none;
-            position: fixed;
-            bottom: 20px;
-            left: 50%;
-            transform: translateX(-50%) translateZ(0);
-            z-index: 1050;
-        }
-
-        .mobile-actions-trigger {
-            background: var(--glass-bg-primary);
-            color: var(--text-main);
-            border: 1px solid var(--glass-border-light);
-            padding: 8px 18px;
-            height: 38px;
-            display: inline-flex;
-            align-items: center;
-            border-radius: var(--radius-full);
-            font-weight: 600;
-            font-size: 13.5px;
-            cursor: pointer;
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
-            box-shadow: var(--glass-shadow);
-            user-select: none;
-        }
-
-        .mobile-actions-menu {
-            display: none;
-            position: absolute;
-            bottom: 46px;
-            left: 50%;
-            transform: translateX(-50%) translateZ(0);
-            flex-direction: column;
-            background: rgba(20, 20, 30, 0.75);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            padding: 8px;
-            border-radius: var(--radius-container);
-            border: 1px solid var(--glass-border-light);
-            box-shadow: var(--glass-shadow);
-            min-width: 180px;
-            gap: 4px;
-        }
-
-        .mobile-actions-menu.show { display: flex; }
-
-        .mobile-menu-item {
-            font-size: 13.5px;
-            font-weight: 600;
-            color: var(--text-main);
-            padding: 10px 14px;
-            border-radius: var(--radius-element);
-            cursor: pointer;
-            transition: background 0.2s ease;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            user-select: none;
-        }
-
-        .mobile-menu-item:hover {
-            background: var(--glass-bg-hover);
-        }
-
-        .mobile-menu-item.danger {
-            color: var(--accent-red);
-        }
-
-        .mobile-menu-item.danger:hover {
-            background: rgba(255, 69, 58, 0.22);
-        }
-
-        /* 3. Present Counter Status Pill */
-        .status-counter {
-            position: fixed; 
-            bottom: 20px; 
-            right: 24px;
-            height: 38px;
-            display: inline-flex;
-            align-items: center;
-            font-weight: 600; 
-            color: var(--text-sub); 
-            font-size: 13px;
-            z-index: 900; 
-            pointer-events: none;
-            background: var(--glass-bg-primary);
-            padding: 8px 16px; 
-            border-radius: var(--radius-full);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
-            transform: translateZ(0);
-            border: 1px solid var(--glass-border-light);
-            box-shadow: var(--glass-shadow-sm);
-        }
-
-        .hidden { display: none !important; }
-
-        .empty-state {
-            text-align: center;
-            color: var(--text-sub);
-            padding: 60px 20px;
-            font-size: 15px;
-            font-weight: 500;
-            background: var(--glass-bg-card);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            transform: translateZ(0);
-            border: 1px solid var(--glass-border-light);
-            border-radius: var(--radius-container);
-            box-shadow: var(--glass-shadow);
-            line-height: 1.6;
-        }
-
-        #appVersion { 
-            position: fixed; 
-            right: 12px; 
-            bottom: 4px; 
-            font-size: 10px; 
-            font-weight: 500; 
-            color: var(--text-muted); 
-            pointer-events: none; 
-            z-index: 2000; 
-        }
-
-        @media (max-width: 600px) {
-            body { padding-left: 12px; padding-right: 12px; padding-top: 90px; }
-            header { width: calc(100% - 24px); padding: 0 14px; top: 12px; }
-            header h1 { font-size: 18px; }
-            .sync-status { padding: 3px 8px; font-size: 10.5px; }
-            .glass-btn { padding: 7px 10px; font-size: 12.5px; }
-            
-            .mode-hub { left: 12px; bottom: 16px; }
-            .mobile-actions-hub { bottom: 16px; }
-            .status-counter { right: 12px; bottom: 16px; }
-            
-            .bottom-dock { display: none !important; }
-            .mobile-actions-hub { display: block; }
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Scoreboard</title>
+<style>
+:root{--glass-bg-primary:rgba(255,255,255,.08);--glass-bg-card:rgba(255,255,255,.06);--glass-bg-hover:rgba(255,255,255,.18);--glass-bg-input:rgba(255,255,255,.12);--glass-border-light:rgba(255,255,255,.18);--glass-border-strong:rgba(255,255,255,.3);--glass-shadow:0 8px 32px 0 rgba(0,0,0,.37);--glass-shadow-sm:0 4px 16px 0 rgba(0,0,0,.25);--text-main:#fff;--text-sub:rgba(255,255,255,.85);--text-muted:rgba(255,255,255,.65);--accent-red:#ff453a;--accent-green:#32d74b;--accent-amber:#ffd60a;--radius-container:20px;--radius-element:12px;--radius-full:9999px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background-color:#1f1c2c;color:var(--text-main);min-height:100vh;padding:100px 20px 120px;display:flex;flex-direction:column;align-items:center;overflow-x:hidden;position:relative;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;top:0;left:0;width:100vw;height:100vh;background:linear-gradient(135deg,#1f1c2c 0%,#928dab 50%,#2c3e50 100%);z-index:-2;pointer-events:none;transform:translateZ(0)}
+#liquidCanvas{position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:-1;pointer-events:none;filter:blur(40px);opacity:.75;transform:translateZ(0)}
+header{position:fixed;top:16px;left:50%;transform:translateX(-50%) translateZ(0);width:calc(100% - 32px);max-width:760px;height:64px;background:var(--glass-bg-primary);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--glass-border-light);border-radius:var(--radius-container);box-shadow:var(--glass-shadow-sm);z-index:900;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.header-left{display:flex;align-items:center;gap:10px;min-width:0}
+h1{font-size:20px;font-weight:700;color:var(--text-main);text-shadow:0 2px 4px rgba(0,0,0,.3);letter-spacing:-.3px;white-space:nowrap}
+.sync-status{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:var(--radius-full);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);font-size:11.5px;font-weight:500;color:var(--text-sub);opacity:0;transform:translateY(2px);transition:opacity .35s ease,transform .35s ease;pointer-events:none;white-space:nowrap}
+.sync-status.visible{opacity:1;transform:translateY(0)}
+.sync-dot{width:6px;height:6px;border-radius:50%;background:var(--text-muted);flex-shrink:0}
+.sync-status.saving .sync-dot{background:var(--accent-amber);box-shadow:0 0 8px var(--accent-amber);animation:pulseDot 1s infinite ease-in-out}
+.sync-status.saved .sync-dot{background:var(--accent-green);box-shadow:0 0 6px rgba(50,215,75,.6)}
+.sync-status.error .sync-dot{background:var(--accent-red);box-shadow:0 0 6px rgba(255,69,58,.6)}
+@keyframes pulseDot{0%,100%{opacity:.4;transform:scale(.85)}50%{opacity:1;transform:scale(1.2)}}
+.top-nav{display:flex;gap:8px;align-items:center;flex-shrink:0}
+.glass-btn{background:var(--glass-bg-primary);border:1px solid var(--glass-border-light);color:var(--text-main);font-size:13px;font-weight:600;cursor:pointer;padding:8px 14px;border-radius:var(--radius-element);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transform:translateZ(0);transition:all .2s ease;outline:none;display:inline-flex;align-items:center;gap:6px;text-shadow:0 1px 2px rgba(0,0,0,.2);user-select:none}
+.glass-btn:hover{background:var(--glass-bg-hover);border-color:var(--glass-border-strong)}
+.glass-btn:active{transform:scale(.96) translateZ(0);box-shadow:inset 0 2px 4px rgba(0,0,0,.2)}
+.glass-btn.btn-full{width:100%;justify-content:center;padding:12px;font-size:15px}
+.glass-container{width:100%;max-width:620px}
+.setup-area{background:var(--glass-bg-card);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transform:translateZ(0);border:1px solid var(--glass-border-light);border-radius:var(--radius-container);box-shadow:var(--glass-shadow);overflow:hidden;max-height:0;padding:0 20px;margin-bottom:0;transition:all .35s cubic-bezier(.16,1,.3,1);opacity:0;pointer-events:none}
+.setup-area.open{padding:20px;max-height:720px;margin-bottom:20px;opacity:1;pointer-events:auto}
+input[type="text"],input[type="password"],textarea{width:100%;margin-bottom:12px;background:var(--glass-bg-input);border:1px solid var(--glass-border-light);border-radius:var(--radius-element);padding:12px 16px;color:var(--text-main);font-family:inherit;font-size:14px;outline:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transform:translateZ(0);transition:all .2s ease}
+input::placeholder,textarea::placeholder{color:var(--text-muted)}
+input[type="text"]:focus,input[type="password"]:focus,textarea:focus{background:rgba(255,255,255,.2);border-color:var(--glass-border-strong);box-shadow:0 0 10px rgba(255,255,255,.2)}
+.setup-actions{display:flex;flex-direction:column;gap:8px}
+.sound-row{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:13px;font-weight:600;color:var(--text-sub);cursor:pointer;user-select:none}
+.student-row{display:grid;grid-template-columns:36px 1fr 130px;background:var(--glass-bg-card);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transform:translateZ(0);margin-bottom:10px;border-radius:var(--radius-element);border:1px solid var(--glass-border-light);box-shadow:var(--glass-shadow-sm);align-items:center;padding:10px 16px;transition:all .25s ease}
+.student-row:hover{background:var(--glass-bg-hover);border-color:var(--glass-border-strong)}
+.student-row.highlighted{border:1.5px solid var(--glass-border-strong);box-shadow:0 0 20px rgba(255,255,255,.4);transform:scale(1.02) translateZ(0);background:rgba(255,255,255,.22);z-index:10}
+.student-row.absent{opacity:.4;filter:grayscale(1)}
+.attendance-toggle{font-size:16px;cursor:pointer;border:none;background:transparent;color:var(--text-muted);transition:transform .2s ease}
+.attendance-toggle:hover{color:var(--text-main);transform:scale(1.2)}
+.student-info{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+.student-name{font-weight:600;font-size:15px;color:var(--text-main);text-shadow:0 1px 2px rgba(0,0,0,.3)}
+.medal{font-size:18px;width:24px;text-align:center}
+.score-box{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+.score-display{font-size:17px;font-weight:700;width:36px;text-align:center;color:var(--text-main);cursor:pointer;text-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s ease;user-select:none}
+.score-display:hover{transform:scale(1.15)}
+.points-btn{width:30px;height:30px;border-radius:var(--radius-full);border:1px solid var(--glass-border-light);background:var(--glass-bg-primary);color:var(--text-main);font-size:16px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transform:translateZ(0);transition:all .2s ease;user-select:none}
+.points-btn:hover{background:var(--glass-bg-hover);border-color:var(--glass-border-strong)}
+.points-btn:active{transform:scale(.92) translateZ(0)}
+.mode-hub{position:fixed;bottom:20px;left:24px;z-index:1100}
+.mode-trigger{background:var(--glass-bg-primary);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transform:translateZ(0);padding:8px 16px;height:38px;display:inline-flex;align-items:center;border-radius:var(--radius-full);border:1px solid var(--glass-border-light);box-shadow:var(--glass-shadow-sm);font-weight:600;color:var(--text-main);cursor:pointer;font-size:13.5px;transition:all .2s ease;user-select:none}
+.mode-trigger:hover{background:var(--glass-bg-hover);border-color:var(--glass-border-strong)}
+.mode-options{display:none;position:absolute;bottom:46px;left:0;flex-direction:column;background:rgba(20,20,30,.75);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transform:translateZ(0);padding:8px;border-radius:var(--radius-container);border:1px solid var(--glass-border-light);box-shadow:var(--glass-shadow);min-width:180px;gap:4px}
+.mode-options.show{display:flex}
+.mode-link{font-size:13.5px;font-weight:600;color:var(--text-main);padding:10px 14px;border-radius:var(--radius-element);cursor:pointer;transition:background .2s ease;display:flex;justify-content:space-between;align-items:center;user-select:none}
+.mode-link:hover{background:var(--glass-bg-hover)}
+.bottom-dock{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateZ(0);z-index:1000;display:flex;align-items:center;gap:8px;background:var(--glass-bg-primary);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:4px 12px;height:38px;border-radius:var(--radius-full);border:1px solid var(--glass-border-light);box-shadow:var(--glass-shadow)}
+.dock-btn{background:transparent;color:var(--text-main);border:1px solid transparent;padding:6px 12px;border-radius:var(--radius-full);font-weight:600;font-size:13px;cursor:pointer;transition:all .2s ease;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;text-shadow:0 1px 2px rgba(0,0,0,.2);user-select:none}
+.dock-btn:hover{background:var(--glass-bg-hover);border-color:var(--glass-border-light)}
+.dock-btn:active{transform:scale(.95)}
+.dock-btn.danger{color:var(--accent-red)}
+.dock-btn.danger:hover{background:rgba(255,69,58,.22);border-color:rgba(255,69,58,.4)}
+.dock-divider{width:1px;height:18px;background:var(--glass-border-light);margin:0 2px}
+.mobile-actions-hub{display:none;position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateZ(0);z-index:1050}
+.mobile-actions-trigger{background:var(--glass-bg-primary);color:var(--text-main);border:1px solid var(--glass-border-light);padding:8px 18px;height:38px;display:inline-flex;align-items:center;border-radius:var(--radius-full);font-weight:600;font-size:13.5px;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:var(--glass-shadow);user-select:none}
+.mobile-actions-menu{display:none;position:absolute;bottom:46px;left:50%;transform:translateX(-50%) translateZ(0);flex-direction:column;background:rgba(20,20,30,.75);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);padding:8px;border-radius:var(--radius-container);border:1px solid var(--glass-border-light);box-shadow:var(--glass-shadow);min-width:180px;gap:4px}
+.mobile-actions-menu.show{display:flex}
+.mobile-menu-item{font-size:13.5px;font-weight:600;color:var(--text-main);padding:10px 14px;border-radius:var(--radius-element);cursor:pointer;transition:background .2s ease;display:flex;align-items:center;justify-content:space-between;gap:8px;user-select:none}
+.mobile-menu-item:hover{background:var(--glass-bg-hover)}
+.mobile-menu-item.danger{color:var(--accent-red)}
+.mobile-menu-item.danger:hover{background:rgba(255,69,58,.22)}
+.status-counter{position:fixed;bottom:20px;right:24px;height:38px;display:inline-flex;align-items:center;font-weight:600;color:var(--text-sub);font-size:13px;z-index:900;pointer-events:none;background:var(--glass-bg-primary);padding:8px 16px;border-radius:var(--radius-full);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transform:translateZ(0);border:1px solid var(--glass-border-light);box-shadow:var(--glass-shadow-sm)}
+.hidden{display:none!important}
+.empty-state{text-align:center;color:var(--text-sub);padding:60px 20px;font-size:15px;font-weight:500;background:var(--glass-bg-card);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transform:translateZ(0);border:1px solid var(--glass-border-light);border-radius:var(--radius-container);box-shadow:var(--glass-shadow);line-height:1.6}
+#appVersion{position:fixed;right:12px;bottom:4px;font-size:10px;font-weight:500;color:var(--text-muted);pointer-events:none;z-index:2000}
+#undoToast{position:fixed;top:92px;left:50%;transform:translateX(-50%) translateY(-8px);z-index:1500;display:flex;align-items:center;gap:14px;background:rgba(20,20,30,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--glass-border-strong);border-radius:var(--radius-full);box-shadow:var(--glass-shadow);padding:10px 18px;font-size:13.5px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease;white-space:nowrap}
+#undoToast.show{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}
+#undoToast button{background:transparent;border:none;color:var(--accent-amber);font-size:13.5px;font-weight:700;cursor:pointer;padding:0}
+#credentialOverlay{position:fixed;inset:0;z-index:1600;background:rgba(10,10,18,.55);display:none;align-items:center;justify-content:center;padding:20px}
+#credentialOverlay.show{display:flex}
+.credential-card{width:100%;max-width:360px;background:rgba(28,26,44,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--glass-border-strong);border-radius:var(--radius-container);box-shadow:var(--glass-shadow);padding:22px}
+.credential-card h3{font-size:16px;margin-bottom:6px}
+.credential-card p{font-size:12.5px;color:var(--text-muted);margin-bottom:14px;line-height:1.5}
+.credential-actions{display:flex;gap:8px}
+.credential-actions .glass-btn{flex:1;justify-content:center;padding:11px}
+@media (max-width:600px){body{padding-left:12px;padding-right:12px;padding-top:90px}header{width:calc(100% - 24px);padding:0 14px;top:12px}header h1{font-size:18px}.sync-status{padding:3px 8px;font-size:10.5px}.glass-btn{padding:7px 10px;font-size:12.5px}.mode-hub{left:12px;bottom:16px}.mobile-actions-hub{bottom:16px}.status-counter{right:12px;bottom:16px}.bottom-dock{display:none!important}.mobile-actions-hub{display:block}}
+</style>
 </head>
 <body>
-
-    <!-- Ambient Dynamic Background Canvas -->
-    <canvas id="liquidCanvas"></canvas>
-
-    <!-- Glass Header Wrapper -->
-    <header>
-        <div class="header-left">
-            <h1>Scoreboard</h1>
-            <div id="syncStatus" class="sync-status">
-                <span class="sync-dot"></span>
-                <span id="syncText">Saved</span>
-            </div>
-        </div>
-        <nav class="top-nav">
-            <button class="glass-btn" id="addClassBtn" onclick="toggleSetup(event)">New</button>
-            <button class="glass-btn" onclick="manualSavePrompt(event)">Save</button>
-            <button class="glass-btn" onclick="loadDataFromScript(event)">Load</button>
-        </nav>
-    </header>
-
-    <div class="glass-container">
-        <!-- Glass Accordion Container -->
-        <div id="setupArea" class="setup-area">
-            <h3 style="margin-top:0; font-size: 12px; font-weight:700; color: var(--text-muted); margin-bottom: 12px; letter-spacing: 0.5px;">NEW CLASS SETUP</h3>
-            <input type="text" id="className" placeholder="Class Name (e.g. Science 7B)">
-            <textarea id="studentList" rows="5" placeholder="Paste student names (one per line)..."></textarea>
-            <button onclick="addClass()" class="glass-btn btn-full">Create Class</button>
-        </div>
-
-        <div id="studentContainer"></div>
+<canvas id="liquidCanvas"></canvas>
+<header>
+  <div class="header-left">
+    <h1>Scoreboard</h1>
+    <div id="syncStatus" class="sync-status"><span class="sync-dot"></span><span id="syncText">Saved</span></div>
+  </div>
+  <nav class="top-nav">
+    <button class="glass-btn" id="addClassBtn" onclick="toggleSetup(event)">New</button>
+    <button class="glass-btn" onclick="manualSavePrompt(event)">Save</button>
+    <button class="glass-btn" onclick="loadDataFromScript(event)">Load</button>
+  </nav>
+</header>
+<div class="glass-container">
+  <div id="setupArea" class="setup-area">
+    <h3 style="margin-top:0;font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:12px;letter-spacing:.5px">CLASS SETUP / EDIT</h3>
+    <input type="text" id="className" placeholder="Class Name (e.g. Science 7B)">
+    <textarea id="studentList" rows="5" placeholder="Paste student names (one per line)..."></textarea>
+    <div class="setup-actions">
+      <button onclick="addClass()" class="glass-btn btn-full">Create Class</button>
+      <button onclick="loadCurrentIntoSetup()" class="glass-btn btn-full">Load Current Class for Editing</button>
+      <button onclick="updateCurrentClass()" class="glass-btn btn-full">Update Current Class</button>
     </div>
-
-    <!-- Desktop Floating Glass Dock -->
-    <div id="scoreboardActions" class="bottom-dock hidden">
-        <button class="dock-btn" onclick="pickRandomNoRepeat()">
-            🎲 <span id="noRepeatBtn">0/0</span>
-        </button>
-        <button class="dock-btn" onclick="pickRandom()">🎲 Random</button>
-        <div class="dock-divider"></div>
-        <button class="dock-btn" id="sortBtn" onclick="cycleSort()">Order ⇅</button>
-        <button class="dock-btn" onclick="awardAll(1)">+1 All</button>
-        <button class="dock-btn danger" onclick="resetScores()">Reset</button>
+    <label class="sound-row"><input type="checkbox" id="soundToggle" onchange="setSoundEnabled(this.checked)"> Sound effects</label>
+  </div>
+  <div id="studentContainer"></div>
+</div>
+<div id="scoreboardActions" class="bottom-dock hidden">
+  <button class="dock-btn" onclick="pickRandomNoRepeat()">🎲 <span id="noRepeatBtn">0/0</span></button>
+  <button class="dock-btn" onclick="pickRandom()">🎲 Random</button>
+  <div class="dock-divider"></div>
+  <button class="dock-btn" id="sortBtn" onclick="cycleSort()">Order ⇅</button>
+  <button class="dock-btn" onclick="awardAll(1)">+1 All</button>
+  <button class="dock-btn danger" onclick="resetScores()">Reset</button>
+</div>
+<div id="mobileActionsHub" class="mobile-actions-hub hidden">
+  <button class="mobile-actions-trigger" onclick="toggleMobileActions(event)">Actions ⚡</button>
+  <div class="mobile-actions-menu" id="mobileActionsMenu">
+    <div class="mobile-menu-item" onclick="pickRandomNoRepeat();closeAllMenus()"><span>🎲 Cycle</span><span id="noRepeatMobileBtn" style="opacity:.7;font-size:12px;font-weight:500">0/0</span></div>
+    <div class="mobile-menu-item" onclick="pickRandom();closeAllMenus()">🎲 Random</div>
+    <div class="mobile-menu-item" id="sortMobileBtn" onclick="cycleSort();closeAllMenus()">Order ⇅</div>
+    <div class="mobile-menu-item" onclick="awardAll(1);closeAllMenus()">+1 All</div>
+    <div class="mobile-menu-item danger" onclick="resetScores();closeAllMenus()">Reset</div>
+  </div>
+</div>
+<div class="mode-hub">
+  <div class="mode-trigger" id="currentClassLabel" onclick="toggleModeMenu(event)">Select Class</div>
+  <div class="mode-options" id="tabsContainer"></div>
+</div>
+<div class="status-counter" id="presenceCounter">0 Present</div>
+<div id="appVersion">v3.5 | Liquid Glass Auto-Sync</div>
+<div id="undoToast"><span id="undoText"></span><button onclick="undoLast()">Undo</button></div>
+<div id="credentialOverlay">
+  <div class="credential-card">
+    <h3 id="credentialTitle">Connect</h3>
+    <p>Teacher ID + PIN (at least 6 characters). The PIN is checked on the server and stored only as a hash in the Sheet.</p>
+    <input type="text" id="credentialId" placeholder="Teacher ID" autocomplete="username">
+    <input type="password" id="credentialPin" placeholder="PIN" autocomplete="current-password">
+    <div class="credential-actions">
+      <button class="glass-btn" onclick="closeCredentialModal(null)">Cancel</button>
+      <button class="glass-btn" onclick="submitCredentialModal()">Continue</button>
     </div>
+  </div>
+</div>
+<script>
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyBmq-YXH01cMTE3-pmgZvKl9iojmE15KCeZFBqETHKoJELsROZ-p-Ihk9WmFbD09i3/exec";
 
-    <!-- Mobile Compact Actions Menu -->
-    <div id="mobileActionsHub" class="mobile-actions-hub hidden">
-        <button class="mobile-actions-trigger" onclick="toggleMobileActions(event)">Actions ⚡</button>
-        <div class="mobile-actions-menu" id="mobileActionsMenu">
-            <div class="mobile-menu-item" onclick="pickRandomNoRepeat(); closeAllMenus();">
-                <span>🎲 Cycle</span>
-                <span id="noRepeatMobileBtn" style="opacity:0.7; font-size:12px; font-weight:500;">0/0</span>
-            </div>
-            <div class="mobile-menu-item" onclick="pickRandom(); closeAllMenus();">🎲 Random</div>
-            <div class="mobile-menu-item" id="sortMobileBtn" onclick="cycleSort(); closeAllMenus();">Order ⇅</div>
-            <div class="mobile-menu-item" onclick="awardAll(1); closeAllMenus();">+1 All</div>
-            <div class="mobile-menu-item danger" onclick="resetScores(); closeAllMenus();">Reset</div>
-        </div>
-    </div>
+/* Ambient canvas (unchanged) */
+const canvas = document.getElementById('liquidCanvas');
+const ctx = canvas.getContext('2d');
+let width, height, dpr;
+function resizeCanvas() {
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  width = window.innerWidth;
+  height = window.innerHeight;
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
+  ctx.scale(dpr, dpr);
+}
+window.addEventListener('resize', () => {
+  if (canvas.width !== window.innerWidth * (window.devicePixelRatio || 1)) resizeCanvas();
+});
+resizeCanvas();
+const blobs = [
+  { x: 0.2, y: 0.3, r: 0.45, color: 'rgba(100, 140, 255, 0.6)', vx: 0.0005, vy: 0.0004 },
+  { x: 0.8, y: 0.2, r: 0.5, color: 'rgba(180, 100, 255, 0.55)', vx: -0.0004, vy: 0.0005 },
+  { x: 0.5, y: 0.8, r: 0.4, color: 'rgba(255, 120, 180, 0.5)', vx: 0.0003, vy: -0.0004 }
+];
+function animateBlobs() {
+  ctx.clearRect(0, 0, width, height);
+  blobs.forEach(b => {
+    b.x += b.vx; b.y += b.vy;
+    if (b.x < 0 || b.x > 1) b.vx *= -1;
+    if (b.y < 0 || b.y > 1) b.vy *= -1;
+    const grad = ctx.createRadialGradient(b.x * width, b.y * height, 0, b.x * width, b.y * height, b.r * Math.max(width, height));
+    grad.addColorStop(0, b.color);
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(b.x * width, b.y * height, b.r * Math.max(width, height), 0, Math.PI * 2);
+    ctx.fill();
+  });
+  requestAnimationFrame(animateBlobs);
+}
+animateBlobs();
 
-    <!-- Class Switcher Hub (Bottom-Left) -->
-    <div class="mode-hub">
-        <div class="mode-trigger" id="currentClassLabel" onclick="toggleModeMenu(event)">Select Class</div>
-        <div class="mode-options" id="tabsContainer"></div>
-    </div>
+/* State, storage, sanitising */
+const STORE_KEY = 'teacherApp_v7_light_only';
+const TEACHER_ID_KEY = 'teacherApp_teacherId';
+const TEACHER_PIN_KEY = 'teacherApp_teacherPin';
+const REVISION_KEY = 'teacherApp_cloudRevision';
+const DIRTY_KEY = 'teacherApp_dirty';
+const SOUND_KEY = 'teacherApp_sound';
+const SCORE_MIN = -999;
+const SCORE_MAX = 999;
 
-    <div class="status-counter" id="presenceCounter">0 Present</div>
-    <div id="appVersion">v3.4 | Liquid Glass Auto-Sync</div>
+let state = { schemaVersion: 1, classes: [], lastSelectedIndex: null, lastSortMode: 'original' };
+let autoSaveTimer = null;
+let hideStatusTimer = null;
+let undoTimer = null;
+let isSavingInFlight = false;
+let pendingSaveAfterFlight = false;
+let pendingSince = null;
+let syncPaused = false;
+let undoSnapshot = null;
+let credentialResolver = null;
 
-    <script>
-        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyBmq-YXH01cMTE3-pmgZvKl9iojmE15KCeZFBqETHKoJELsROZ-p-Ihk9WmFbD09i3/exec";
+function storageGet(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+function storageSet(key, value) { try { localStorage.setItem(key, value); } catch (e) {} }
+function storageRemove(key) { try { localStorage.removeItem(key); } catch (e) {} }
 
-        /* Mobile-Optimized Ambient Canvas Background Engine */
-        const canvas = document.getElementById('liquidCanvas');
-        const ctx = canvas.getContext('2d');
-        let width, height, dpr;
-        
-        function resizeCanvas() {
-            dpr = Math.min(window.devicePixelRatio || 1, 2);
-            width = window.innerWidth;
-            height = window.innerHeight;
-            canvas.width = width * dpr;
-            canvas.height = height * dpr;
-            ctx.scale(dpr, dpr);
-        }
-        
-        window.addEventListener('resize', () => {
-            if (canvas.width !== window.innerWidth * (window.devicePixelRatio || 1)) {
-                resizeCanvas();
-            }
-        });
-        resizeCanvas();
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+function clampScore(n) { return Math.max(SCORE_MIN, Math.min(SCORE_MAX, Math.trunc(n))); }
 
-        const blobs = [
-            { x: 0.2, y: 0.3, r: 0.45, color: 'rgba(100, 140, 255, 0.6)', vx: 0.0005, vy: 0.0004 },
-            { x: 0.8, y: 0.2, r: 0.5, color: 'rgba(180, 100, 255, 0.55)', vx: -0.0004, vy: 0.0005 },
-            { x: 0.5, y: 0.8, r: 0.4, color: 'rgba(255, 120, 180, 0.5)', vx: 0.0003, vy: -0.0004 }
-        ];
+function sanitizeState(raw) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.classes)) return null;
+  let idCounter = 0;
+  const classes = raw.classes.slice(0, 30).map(cls => {
+    const source = (cls && typeof cls === 'object') ? cls : {};
+    const usedIds = new Set();
+    const students = (Array.isArray(source.students) ? source.students : []).slice(0, 200).map((s, i) => {
+      const stu = (s && typeof s === 'object') ? s : {};
+      let id = Number(stu.id);
+      if (!Number.isFinite(id) || usedIds.has(id)) {
+        do { id = Date.now() + (idCounter++); } while (usedIds.has(id));
+      }
+      usedIds.add(id);
+      const score = Number(stu.score);
+      const order = Number(stu.order);
+      return {
+        id: id,
+        name: String(stu.name == null ? '' : stu.name).slice(0, 100),
+        score: Number.isFinite(score) ? clampScore(score) : 0,
+        order: Number.isFinite(order) ? order : i,
+        absent: stu.absent === true
+      };
+    });
+    const pickedIds = (Array.isArray(source.pickedIds) ? source.pickedIds : [])
+      .map(Number).filter(id => usedIds.has(id));
+    return {
+      name: String(source.name == null ? '' : source.name).slice(0, 100),
+      students: students,
+      pickedIds: [...new Set(pickedIds)]
+    };
+  });
+  let lastSelectedIndex = Number(raw.lastSelectedIndex);
+  if (!Number.isInteger(lastSelectedIndex) || lastSelectedIndex < 0 || lastSelectedIndex >= classes.length) {
+    lastSelectedIndex = classes.length ? 0 : null;
+  }
+  const modes = ['original', 'alpha', 'score'];
+  return {
+    schemaVersion: 1,
+    classes: classes,
+    lastSelectedIndex: lastSelectedIndex,
+    lastSortMode: modes.includes(raw.lastSortMode) ? raw.lastSortMode : 'original'
+  };
+}
 
-        function animateBlobs() {
-            ctx.clearRect(0, 0, width, height);
-            blobs.forEach(b => {
-                b.x += b.vx; b.y += b.vy;
-                if (b.x < 0 || b.x > 1) b.vx *= -1;
-                if (b.y < 0 || b.y > 1) b.vy *= -1;
+function getCredentials() {
+  const teacherId = (storageGet(TEACHER_ID_KEY) || '').trim();
+  const pin = storageGet(TEACHER_PIN_KEY) || '';
+  return (teacherId && pin) ? { teacherId, pin } : null;
+}
+function setCredentials(teacherId, pin) {
+  storageSet(TEACHER_ID_KEY, teacherId);
+  storageSet(TEACHER_PIN_KEY, pin);
+}
+function getRevision() {
+  const n = Number(storageGet(REVISION_KEY));
+  return Number.isInteger(n) && n >= 0 ? n : 0;
+}
+function setRevision(n) { storageSet(REVISION_KEY, String(n)); }
+function isDirty() { return storageGet(DIRTY_KEY) === '1'; }
+function setDirty(v) { if (v) storageSet(DIRTY_KEY, '1'); else storageRemove(DIRTY_KEY); }
 
-                const grad = ctx.createRadialGradient(
-                    b.x * width, b.y * height, 0,
-                    b.x * width, b.y * height, b.r * Math.max(width, height)
-                );
-                grad.addColorStop(0, b.color);
-                grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+/* Sound */
+let audioCtx = null;
+function soundEnabled() { return storageGet(SOUND_KEY) !== 'off'; }
+function setSoundEnabled(on) { storageSet(SOUND_KEY, on ? 'on' : 'off'); }
+function playSound(type) {
+  if (!soundEnabled()) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    if (type === 'up') {
+      osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
+    } else {
+      osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+      osc.frequency.linearRampToValueAtTime(150, audioCtx.currentTime + 0.2);
+    }
+    gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
+    osc.start(); osc.stop(audioCtx.currentTime + 0.2);
+  } catch (e) {}
+}
 
-                ctx.fillStyle = grad;
-                ctx.beginPath();
-                ctx.arc(b.x * width, b.y * height, b.r * Math.max(width, height), 0, Math.PI * 2);
-                ctx.fill();
-            });
-            requestAnimationFrame(animateBlobs);
-        }
-        animateBlobs();
+/* Sync status */
+function setSyncStatus(statusType, text, autoHideMs = 0) {
+  const el = document.getElementById('syncStatus');
+  const txt = document.getElementById('syncText');
+  if (!el || !txt) return;
+  clearTimeout(hideStatusTimer);
+  el.className = 'sync-status visible ' + statusType;
+  txt.innerText = text;
+  if (autoHideMs > 0) {
+    hideStatusTimer = setTimeout(() => el.classList.remove('visible'), autoHideMs);
+  }
+}
 
-        /* Scoreboard Application Logic */
-        let state = { classes: [], lastSelectedIndex: null, lastSortMode: 'original' };
-        const STORE_KEY = 'teacherApp_v7_light_only';
-        const TEACHER_ID_KEY = 'teacherApp_teacherId';
+/* API: everything is POST, PIN never in URL, 15s timeout */
+async function apiCall(payload) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const res = await fetch(SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      signal: controller.signal
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
-        let autoSaveTimer = null;
-        let hideStatusTimer = null;
-        let isSavingInFlight = false;
-        let pendingSaveAfterFlight = false;
+function sync(triggerCloud = true) {
+  storageSet(STORE_KEY, JSON.stringify(state));
+  if (!triggerCloud) return;
+  setDirty(true);
+  if (syncPaused) { setSyncStatus('error', 'Sync paused'); return; }
+  if (!getCredentials()) { setSyncStatus('local', 'Local only', 2500); return; }
+  scheduleCloudSave();
+}
 
-        let audioCtx = null;
-        function playSound(type) {
-            try {
-                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-                if (audioCtx.state === 'suspended') audioCtx.resume();
+function scheduleCloudSave() {
+  const now = Date.now();
+  if (pendingSince === null) pendingSince = now;
+  setSyncStatus('saving', 'Saving…');
+  clearTimeout(autoSaveTimer);
+  // Debounce 1.5s, but never wait more than 5s from the first change.
+  const delay = Math.min(1500, Math.max(0, 5000 - (now - pendingSince)));
+  autoSaveTimer = setTimeout(() => performCloudSave(false), delay);
+}
 
-                const osc = audioCtx.createOscillator();
-                const gain = audioCtx.createGain();
-                osc.connect(gain); gain.connect(audioCtx.destination);
-                if (type === 'up') {
-                    osc.frequency.setValueAtTime(600, audioCtx.currentTime);
-                    osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
-                    gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
-                } else {
-                    osc.frequency.setValueAtTime(300, audioCtx.currentTime);
-                    osc.frequency.linearRampToValueAtTime(150, audioCtx.currentTime + 0.2);
-                    gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
-                }
-                osc.start(); osc.stop(audioCtx.currentTime + 0.2);
-            } catch(e) {}
-        }
+async function performCloudSave(force) {
+  const creds = getCredentials();
+  if (!creds) { setSyncStatus('local', 'Local only', 2500); return; }
+  if (isSavingInFlight) { pendingSaveAfterFlight = true; return; }
+  isSavingInFlight = true;
+  setSyncStatus('saving', 'Saving…');
+  try {
+    const resData = await apiCall({
+      action: 'save',
+      teacherId: creds.teacherId,
+      pin: creds.pin,
+      state: state,
+      baseRevision: getRevision(),
+      force: force === true
+    });
+    if (resData.status === 'success') {
+      setRevision(resData.revision);
+      setDirty(false);
+      pendingSince = null;
+      syncPaused = false;
+      setSyncStatus('saved', 'Saved', 2500);
+    } else if (resData.code === 'conflict') {
+      syncPaused = true;
+      setSyncStatus('error', 'Conflict');
+      await handleConflict();
+    } else {
+      syncPaused = true;
+      setSyncStatus('error', resData.code === 'bad_pin' ? 'Incorrect PIN' : 'Sync failed');
+      if (resData.code === 'pin_not_set' || resData.code === 'too_large') {
+        alert(resData.message);
+      }
+    }
+  } catch (err) {
+    // Keep dirty flag: local copy is safe, next change or reload retries.
+    setSyncStatus('error', 'Offline (local saved)', 4000);
+  } finally {
+    isSavingInFlight = false;
+    if (pendingSaveAfterFlight && !syncPaused) {
+      pendingSaveAfterFlight = false;
+      performCloudSave(false);
+    } else {
+      pendingSaveAfterFlight = false;
+    }
+  }
+}
 
-        /* Subtle Sync Status Indicator Controller */
-        function setSyncStatus(statusType, text, autoHideMs = 0) {
-            const el = document.getElementById('syncStatus');
-            const txt = document.getElementById('syncText');
-            if (!el || !txt) return;
+async function handleConflict() {
+  const download = confirm(
+    'Cloud data was changed on another device.\n\n' +
+    'OK = download the cloud version (this device\'s unsaved changes will be lost)\n' +
+    'Cancel = keep this device\'s version (sync stays paused; use Save to overwrite the cloud)'
+  );
+  if (download) {
+    const creds = getCredentials();
+    if (creds) await downloadCloud(creds, true);
+  }
+}
 
-            clearTimeout(hideStatusTimer);
-            el.className = `sync-status visible ${statusType}`;
-            txt.innerText = text;
+/* Flush on tab close/hide. Response cannot be read, so the dirty flag
+   stays set; on next start, auto-load compares content and clears it
+   if this flush actually landed. */
+function flushOnHide() {
+  const creds = getCredentials();
+  if (!creds || !isDirty() || isSavingInFlight || syncPaused) return;
+  try {
+    fetch(SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'save', teacherId: creds.teacherId, pin: creds.pin,
+        state: state, baseRevision: getRevision(), force: false
+      }),
+      keepalive: true
+    });
+  } catch (e) {}
+}
+window.addEventListener('pagehide', flushOnHide);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') flushOnHide();
+});
 
-            if (autoHideMs > 0) {
-                hideStatusTimer = setTimeout(() => {
-                    el.classList.remove('visible');
-                }, autoHideMs);
-            }
-        }
+/* Init and menus */
+function init() {
+  const saved = storageGet(STORE_KEY);
+  if (saved) {
+    try {
+      const clean = sanitizeState(JSON.parse(saved));
+      if (clean) state = clean;
+    } catch (e) { console.error('Corrupted local storage', e); }
+  }
+  document.getElementById('soundToggle').checked = soundEnabled();
+  ['credentialId', 'credentialPin'].forEach(id => {
+    document.getElementById(id).addEventListener('keydown', e => {
+      if (e.key === 'Enter') submitCredentialModal();
+    });
+  });
+  renderTabs();
+  if (getCredentials()) autoLoadCloud();
+}
 
-        /* Local + Debounced Cloud Sync */
-        function sync(triggerCloud = true) {
-            localStorage.setItem(STORE_KEY, JSON.stringify(state));
+function closeAllMenus() {
+  const mobileMenu = document.getElementById('mobileActionsMenu');
+  const tabsContainer = document.getElementById('tabsContainer');
+  if (mobileMenu) mobileMenu.classList.remove('show');
+  if (tabsContainer) tabsContainer.classList.remove('show');
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('.mode-hub') && !e.target.closest('.mobile-actions-hub')) closeAllMenus();
+});
+function toggleSetup(e) {
+  if (e) e.stopPropagation();
+  const setupArea = document.getElementById('setupArea');
+  setupArea.classList.toggle('open');
+  if (setupArea.classList.contains('open')) {
+    setTimeout(() => document.getElementById('className').focus(), 150);
+  }
+}
+function toggleModeMenu(e) {
+  if (e) e.stopPropagation();
+  const tabsContainer = document.getElementById('tabsContainer');
+  const show = !tabsContainer.classList.contains('show');
+  closeAllMenus();
+  if (show) tabsContainer.classList.add('show');
+}
+function toggleMobileActions(e) {
+  if (e) e.stopPropagation();
+  const mobileMenu = document.getElementById('mobileActionsMenu');
+  const show = !mobileMenu.classList.contains('show');
+  closeAllMenus();
+  if (show) mobileMenu.classList.add('show');
+}
 
-            if (!triggerCloud) return;
+/* Undo (one level, for destructive/bulk actions) */
+function takeSnapshot(label) {
+  undoSnapshot = JSON.parse(JSON.stringify(state));
+  document.getElementById('undoText').innerText = label;
+  document.getElementById('undoToast').classList.add('show');
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(hideUndo, 6000);
+}
+function hideUndo() {
+  document.getElementById('undoToast').classList.remove('show');
+  undoSnapshot = null;
+}
+function undoLast() {
+  if (!undoSnapshot) return;
+  const clean = sanitizeState(undoSnapshot);
+  hideUndo();
+  if (!clean) return;
+  state = clean;
+  sync(true);
+  renderTabs();
+}
 
-            const teacherId = (localStorage.getItem(TEACHER_ID_KEY) || '').trim();
-            if (!teacherId) {
-                setSyncStatus('local', 'Local only', 2500);
-                return;
-            }
+/* Class create / edit */
+function readSetupFields() {
+  const name = document.getElementById('className').value.trim();
+  const names = document.getElementById('studentList').value
+    .split('\n').map(n => n.trim()).filter(n => n !== '');
+  return { name, names };
+}
+function addClass() {
+  const { name, names } = readSetupFields();
+  if (!name || names.length === 0) {
+    alert('Please enter a class name and at least one student name.');
+    return;
+  }
+  if (state.classes.some(c => c.name === name) &&
+      !confirm('A class named "' + name + '" already exists. Create another one?')) return;
+  const base = Date.now();
+  state.classes.push({
+    name: name,
+    students: names.map((s, i) => ({ id: base + i, name: s, score: 0, order: i, absent: false })),
+    pickedIds: []
+  });
+  document.getElementById('className').value = '';
+  document.getElementById('studentList').value = '';
+  state.lastSelectedIndex = state.classes.length - 1;
+  document.getElementById('setupArea').classList.remove('open');
+  sync(true);
+  renderTabs();
+}
+function loadCurrentIntoSetup() {
+  const activeClass = state.classes[state.lastSelectedIndex];
+  if (!activeClass) { alert('No class selected.'); return; }
+  document.getElementById('className').value = activeClass.name;
+  document.getElementById('studentList').value =
+    [...activeClass.students].sort((a, b) => a.order - b.order).map(s => s.name).join('\n');
+}
+function updateCurrentClass() {
+  const activeClass = state.classes[state.lastSelectedIndex];
+  if (!activeClass) { alert('No class selected.'); return; }
+  const { name, names } = readSetupFields();
+  if (!name || names.length === 0) {
+    alert('Please enter a class name and at least one student name.');
+    return;
+  }
+  const duplicate = state.classes.some((c, i) => i !== state.lastSelectedIndex && c.name === name);
+  if (duplicate && !confirm('Another class is already named "' + name + '". Continue?')) return;
 
-            setSyncStatus('saving', 'Saving...');
-            clearTimeout(autoSaveTimer);
-            autoSaveTimer = setTimeout(() => {
-                performCloudSave(teacherId);
-            }, 1500);
-        }
+  takeSnapshot('Class updated');
+  // Match by exact name (in order for duplicates) so scores, absence
+  // and IDs survive editing. Unmatched names are new students;
+  // names removed from the list are deleted (Undo can bring them back).
+  const pool = new Map();
+  activeClass.students.forEach(s => {
+    if (!pool.has(s.name)) pool.set(s.name, []);
+    pool.get(s.name).push(s);
+  });
+  const base = Date.now();
+  const students = names.map((studentName, i) => {
+    const queue = pool.get(studentName);
+    if (queue && queue.length) {
+      const existing = queue.shift();
+      return { id: existing.id, name: studentName, score: existing.score, order: i, absent: existing.absent };
+    }
+    return { id: base + i, name: studentName, score: 0, order: i, absent: false };
+  });
+  const ids = new Set(students.map(s => s.id));
+  activeClass.name = name;
+  activeClass.students = students;
+  activeClass.pickedIds = (activeClass.pickedIds || []).filter(id => ids.has(id));
+  document.getElementById('setupArea').classList.remove('open');
+  sync(true);
+  renderTabs();
+}
 
-        function performCloudSave(teacherId) {
-            if (isSavingInFlight) {
-                pendingSaveAfterFlight = true;
-                return;
-            }
+function cycleSort() {
+  const modes = ['original', 'alpha', 'score'];
+  const nextIdx = (modes.indexOf(state.lastSortMode) + 1) % modes.length;
+  state.lastSortMode = modes[nextIdx];
+  sync(false);
+  renderStudents();
+}
 
-            isSavingInFlight = true;
-            setSyncStatus('saving', 'Saving...');
+function renderStudents() {
+  const container = document.getElementById('studentContainer');
+  const activeClass = state.classes[state.lastSelectedIndex];
+  if (!activeClass) {
+    container.innerHTML = '<div class="empty-state">No active class selected.<br>Tap "New" or "Select Class".</div>';
+    return;
+  }
+  const sortLabel = state.lastSortMode === 'alpha' ? 'A-Z ⇅'
+    : state.lastSortMode === 'score' ? 'Rank ⇅' : 'Order ⇅';
+  const sortBtn = document.getElementById('sortBtn');
+  const sortMobileBtn = document.getElementById('sortMobileBtn');
+  if (sortBtn) sortBtn.innerText = sortLabel;
+  if (sortMobileBtn) sortMobileBtn.innerText = sortLabel;
 
-            const payload = { teacherId: teacherId, state: state };
+  const presentStudents = activeClass.students.filter(s => !s.absent);
+  const pickedCount = (activeClass.pickedIds || []).length;
+  document.getElementById('noRepeatBtn').innerText = pickedCount + '/' + presentStudents.length;
+  document.getElementById('noRepeatMobileBtn').innerText = pickedCount + '/' + presentStudents.length;
+  document.getElementById('presenceCounter').innerText = presentStudents.length + ' Present';
+  document.getElementById('currentClassLabel').innerText = activeClass.name;
 
-            fetch(SCRIPT_URL, {
-                method: "POST",
-                headers: { "Content-Type": "text/plain;charset=utf-8" },
-                body: JSON.stringify(payload)
-            })
-            .then(res => res.json())
-            .then(resData => {
-                isSavingInFlight = false;
-                if (pendingSaveAfterFlight) {
-                    pendingSaveAfterFlight = false;
-                    performCloudSave(teacherId);
-                    return;
-                }
-                if (resData.status === "success") {
-                    setSyncStatus('saved', 'Saved', 2500);
-                } else {
-                    setSyncStatus('error', 'Sync failed', 4000);
-                }
-            })
-            .catch(() => {
-                isSavingInFlight = false;
-                if (pendingSaveAfterFlight) {
-                    pendingSaveAfterFlight = false;
-                    performCloudSave(teacherId);
-                    return;
-                }
-                setSyncStatus('error', 'Offline (local saved)', 4000);
-            });
-        }
-        
-        function init() {
-            const saved = localStorage.getItem(STORE_KEY);
-            if (saved) { 
-                try {
-                    state = JSON.parse(saved); 
-                } catch(e) {
-                    console.error("Corrupted local storage", e);
-                }
-            }
-            renderTabs();
-        }
+  const uniquePositiveScores = [...new Set(activeClass.students.map(s => s.score))]
+    .filter(s => s > 0).sort((a, b) => b - a);
+  const getMedal = score => {
+    if (score <= 0) return '';
+    if (score === uniquePositiveScores[0]) return '🥇';
+    if (score === uniquePositiveScores[1]) return '🥈';
+    if (score === uniquePositiveScores[2]) return '🥉';
+    return '';
+  };
 
-        function closeAllMenus() {
-            const mobileMenu = document.getElementById('mobileActionsMenu');
-            const tabsContainer = document.getElementById('tabsContainer');
-            if (mobileMenu) mobileMenu.classList.remove('show');
-            if (tabsContainer) tabsContainer.classList.remove('show');
-        }
+  const students = [...activeClass.students];
+  if (state.lastSortMode === 'score') students.sort((a, b) => (b.score - a.score) || (a.order - b.order));
+  else if (state.lastSortMode === 'alpha') students.sort((a, b) => a.name.localeCompare(b.name) || (a.order - b.order));
+  else students.sort((a, b) => a.order - b.order);
 
-        document.addEventListener('click', (e) => {
-            if (!e.target.closest('.mode-hub') && !e.target.closest('.mobile-actions-hub')) {
-                closeAllMenus();
-            }
-        });
+  container.innerHTML = students.map(s => `
+    <div id="student-${s.id}" class="student-row ${s.absent ? 'absent' : ''}">
+      <button class="attendance-toggle" onclick="toggleAbsent(${s.id}, event)">${s.absent ? '◦' : '●'}</button>
+      <div class="student-info" onclick="updateScore(${s.id}, 1, event)">
+        <span class="medal">${getMedal(s.score)}</span>
+        <span class="student-name">${escapeHtml(s.name)}</span>
+      </div>
+      <div class="score-box">
+        <button class="points-btn" onclick="updateScore(${s.id}, -1, event)">−</button>
+        <span class="score-display" onclick="editScore(${s.id}, event)">${s.score}</span>
+        <button class="points-btn" onclick="updateScore(${s.id}, 1, event)">+</button>
+      </div>
+    </div>`).join('');
+}
 
-        function toggleSetup(e) {
-            if (e) e.stopPropagation();
-            const setupArea = document.getElementById('setupArea');
-            setupArea.classList.toggle('open');
-            if (setupArea.classList.contains('open')) {
-                setTimeout(() => document.getElementById('className').focus(), 150);
-            }
-        }
+function findStudent(studentId) {
+  const activeClass = state.classes[state.lastSelectedIndex];
+  if (!activeClass) return null;
+  return activeClass.students.find(s => s.id === studentId) || null;
+}
+function updateScore(studentId, delta, event = null) {
+  if (event) event.stopPropagation();
+  const student = findStudent(studentId);
+  if (!student) return;
+  if (student.absent) { setSyncStatus('error', 'Absent — score locked', 2000); return; }
+  const next = clampScore(student.score + delta);
+  if (next === student.score) return;
+  student.score = next;
+  playSound(delta > 0 ? 'up' : 'down');
+  sync(true);
+  renderStudents();
+}
+function editScore(studentId, event) {
+  if (event) event.stopPropagation();
+  const student = findStudent(studentId);
+  if (!student) return;
+  if (student.absent) { setSyncStatus('error', 'Absent — score locked', 2000); return; }
+  const val = prompt('Update score for ' + student.name + ' (' + SCORE_MIN + ' to ' + SCORE_MAX + '):', student.score);
+  if (val === null) return;
+  const trimmed = val.trim();
+  if (!/^-?\d+$/.test(trimmed)) { alert('Please enter a whole number.'); return; }
+  const next = Number(trimmed);
+  if (next < SCORE_MIN || next > SCORE_MAX) {
+    alert('Score must be between ' + SCORE_MIN + ' and ' + SCORE_MAX + '.');
+    return;
+  }
+  if (next === student.score) return;
+  takeSnapshot('Score updated');
+  student.score = next;
+  sync(true);
+  renderStudents();
+}
+function toggleAbsent(studentId, event) {
+  if (event) event.stopPropagation();
+  const activeClass = state.classes[state.lastSelectedIndex];
+  const student = findStudent(studentId);
+  if (!activeClass || !student) return;
+  student.absent = !student.absent;
+  activeClass.pickedIds = (activeClass.pickedIds || []).filter(id => id !== studentId);
+  sync(true);
+  renderStudents();
+}
+function pickRandom() {
+  const activeClass = state.classes[state.lastSelectedIndex];
+  if (!activeClass) return;
+  const present = activeClass.students.filter(s => !s.absent);
+  if (present.length === 0) { alert('No present students available to pick!'); return; }
+  highlightStudent(present[Math.floor(Math.random() * present.length)].id);
+}
+function pickRandomNoRepeat() {
+  const activeClass = state.classes[state.lastSelectedIndex];
+  if (!activeClass) return;
+  const present = activeClass.students.filter(s => !s.absent);
+  if (present.length === 0) { alert('No present students available to pick!'); return; }
+  if (!activeClass.pickedIds) activeClass.pickedIds = [];
+  let available = present.filter(s => !activeClass.pickedIds.includes(s.id));
+  if (available.length === 0) {
+    activeClass.pickedIds = [];
+    available = present;
+  }
+  const winner = available[Math.floor(Math.random() * available.length)];
+  activeClass.pickedIds.push(winner.id);
+  sync(true);
+  renderStudents();
+  highlightStudent(winner.id);
+}
+function highlightStudent(id) {
+  const row = document.getElementById('student-' + id);
+  if (!row) return;
+  document.querySelectorAll('.student-row').forEach(r => r.classList.remove('highlighted'));
+  row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  row.classList.add('highlighted');
+  setTimeout(() => row.classList.remove('highlighted'), 8000);
+}
+function awardAll(delta) {
+  const activeClass = state.classes[state.lastSelectedIndex];
+  if (!activeClass) return;
+  if (!activeClass.students.some(s => !s.absent)) {
+    setSyncStatus('error', 'No present students', 2000);
+    return;
+  }
+  takeSnapshot('+1 to all present');
+  activeClass.students.forEach(s => { if (!s.absent) s.score = clampScore(s.score + delta); });
+  playSound('up');
+  sync(true);
+  renderStudents();
+}
+function resetScores() {
+  const activeClass = state.classes[state.lastSelectedIndex];
+  if (!activeClass) return;
+  takeSnapshot('Scores reset for ' + activeClass.name);
+  activeClass.students.forEach(s => { s.score = 0; });
+  activeClass.pickedIds = [];
+  sync(true);
+  renderStudents();
+}
+function renderTabs() {
+  const container = document.getElementById('tabsContainer');
+  container.innerHTML = '';
+  if (state.classes.length === 0) {
+    document.getElementById('studentContainer').innerHTML =
+      '<div class="empty-state">No classes found.<br>Tap "New" in the top bar to start.</div>';
+    document.getElementById('scoreboardActions').classList.add('hidden');
+    document.getElementById('mobileActionsHub').classList.add('hidden');
+    document.getElementById('currentClassLabel').innerText = 'No Classes';
+    document.getElementById('presenceCounter').innerText = '0 Present';
+    return;
+  }
+  state.classes.forEach((cls, i) => {
+    const link = document.createElement('div');
+    link.className = 'mode-link';
+    link.innerHTML = '<span>' + escapeHtml(cls.name) + '</span>' +
+      '<span onclick="deleteClass(' + i + ', event)" style="opacity:.5;padding:2px 6px">×</span>';
+    link.onclick = e => { if (e.target.innerText !== '×') selectClass(i); };
+    container.appendChild(link);
+  });
+  if (state.lastSelectedIndex !== null && state.classes[state.lastSelectedIndex]) {
+    selectClass(state.lastSelectedIndex);
+  } else {
+    selectClass(0);
+  }
+}
+function selectClass(index) {
+  state.lastSelectedIndex = index;
+  closeAllMenus();
+  document.getElementById('scoreboardActions').classList.remove('hidden');
+  document.getElementById('mobileActionsHub').classList.remove('hidden');
+  sync(false);
+  renderStudents();
+}
+function deleteClass(index, event) {
+  if (event) event.stopPropagation();
+  const className = state.classes[index] ? state.classes[index].name : 'this class';
+  if (!confirm('Delete ' + className + '?')) return;
+  takeSnapshot('Class deleted');
+  state.classes.splice(index, 1);
+  state.lastSelectedIndex = state.classes.length
+    ? Math.min(index, state.classes.length - 1) : null;
+  sync(true);
+  renderTabs();
+}
 
-        function toggleModeMenu(e) { 
-            if (e) e.stopPropagation();
-            const tabsContainer = document.getElementById('tabsContainer');
-            const show = !tabsContainer.classList.contains('show');
-            closeAllMenus();
-            if (show) tabsContainer.classList.add('show');
-        }
+/* Credential modal */
+function askCredentials(title) {
+  document.getElementById('credentialTitle').innerText = title;
+  document.getElementById('credentialId').value = storageGet(TEACHER_ID_KEY) || '';
+  document.getElementById('credentialPin').value = '';
+  document.getElementById('credentialOverlay').classList.add('show');
+  setTimeout(() => {
+    const idField = document.getElementById('credentialId');
+    const pinField = document.getElementById('credentialPin');
+    (idField.value ? pinField : idField).focus();
+  }, 50);
+  return new Promise(resolve => { credentialResolver = resolve; });
+}
+function submitCredentialModal() {
+  const teacherId = document.getElementById('credentialId').value.trim();
+  const pin = document.getElementById('credentialPin').value;
+  if (!teacherId) { alert('Please enter a Teacher ID.'); return; }
+  if (pin.length < 6) { alert('PIN must be at least 6 characters.'); return; }
+  closeCredentialModal({ teacherId, pin });
+}
+function closeCredentialModal(result) {
+  document.getElementById('credentialOverlay').classList.remove('show');
+  document.getElementById('credentialPin').value = '';
+  if (credentialResolver) {
+    const resolve = credentialResolver;
+    credentialResolver = null;
+    resolve(result);
+  }
+}
 
-        function toggleMobileActions(e) { 
-            if (e) e.stopPropagation();
-            const mobileMenu = document.getElementById('mobileActionsMenu');
-            const show = !mobileMenu.classList.contains('show');
-            closeAllMenus();
-            if (show) mobileMenu.classList.add('show');
-        }
+/* Cloud connect / load */
+function classesEqual(a, b) {
+  return JSON.stringify(a.classes) === JSON.stringify(b.classes);
+}
+function applyCloudState(clean, revision, creds) {
+  state = clean;
+  setCredentials(creds.teacherId, creds.pin);
+  setRevision(revision);
+  setDirty(false);
+  pendingSince = null;
+  syncPaused = false;
+  storageSet(STORE_KEY, JSON.stringify(state));
+  renderTabs();
+}
+async function downloadCloud(creds, alreadyConfirmed) {
+  setSyncStatus('saving', 'Loading…');
+  try {
+    const resData = await apiCall({ action: 'load', teacherId: creds.teacherId, pin: creds.pin });
+    if (resData.status !== 'success') {
+      setSyncStatus('error', 'Load failed', 3000);
+      alert('Load failed: ' + (resData.message || 'Unknown error'));
+      return resData;
+    }
+    const clean = sanitizeState(resData.data);
+    if (!clean) {
+      setSyncStatus('error', 'Load failed', 3000);
+      alert('Cloud data has an unexpected format. Nothing was changed on this device.');
+      return { status: 'error', code: 'bad_state' };
+    }
+    if (!alreadyConfirmed && isDirty() &&
+        !confirm('This device has unsaved changes. Downloading will replace them. Continue?')) {
+      setSyncStatus('error', 'Load cancelled', 3000);
+      return { status: 'error', code: 'cancelled' };
+    }
+    applyCloudState(clean, resData.revision, creds);
+    setSyncStatus('saved', 'Loaded (' + creds.teacherId + ')', 3000);
+    return resData;
+  } catch (err) {
+    setSyncStatus('error', 'Load failed', 3000);
+    alert('Error loading data from cloud. Check your connection and try again.');
+    return { status: 'error', code: 'network' };
+  }
+}
+async function autoLoadCloud() {
+  const creds = getCredentials();
+  if (!creds) return;
+  setSyncStatus('saving', 'Loading…');
+  try {
+    const resData = await apiCall({ action: 'load', teacherId: creds.teacherId, pin: creds.pin });
+    if (resData.status === 'success') {
+      const clean = sanitizeState(resData.data);
+      if (!clean) { setSyncStatus('error', 'Cloud data invalid'); syncPaused = true; return; }
+      if (classesEqual(clean, state)) {
+        // Includes the case where the pagehide flush landed.
+        setRevision(resData.revision);
+        setDirty(false);
+        setSyncStatus('saved', 'Saved', 2500);
+      } else if (!isDirty() || state.classes.length === 0) {
+        applyCloudState(clean, resData.revision, creds);
+        setSyncStatus('saved', 'Loaded', 2500);
+      } else {
+        syncPaused = true;
+        setSyncStatus('error', 'Conflict');
+        await handleConflict();
+      }
+    } else if (resData.code === 'not_found') {
+      if (state.classes.length > 0) {
+        setDirty(true);
+        performCloudSave(false); // creates the account with the stored PIN
+      } else {
+        setSyncStatus('error', 'ID not found', 3000);
+      }
+    } else {
+      syncPaused = true;
+      setSyncStatus('error', resData.code === 'bad_pin' ? 'Incorrect PIN' : 'Sync failed');
+    }
+  } catch (err) {
+    setSyncStatus('error', 'Offline (local saved)', 4000);
+  }
+}
 
-        function addClass() {
-            const nameField = document.getElementById('className');
-            const listField = document.getElementById('studentList');
-            const names = listField.value.split('\n').map(n => n.trim()).filter(n => n !== "");
-            if (!nameField.value.trim() || names.length === 0) {
-                alert("Please enter a class name and at least one student name.");
-                return;
-            }
-            
-            state.classes.push({
-                name: nameField.value.trim(),
-                students: names.map((s, i) => ({ id: Date.now() + i, name: s, score: 0, order: i, absent: false })),
-                pickedIds: []
-            });
-            
-            nameField.value = ""; listField.value = "";
-            state.lastSelectedIndex = state.classes.length - 1;
-            document.getElementById('setupArea').classList.remove('open');
-            sync(true); renderTabs();
-        }
+/* Save = connect this device. It verifies first and never overwrites
+   the cloud just because an ID was typed. */
+async function manualSavePrompt(e) {
+  if (e) e.stopPropagation();
+  const creds = await askCredentials('Save / Connect');
+  if (!creds) return;
+  setSyncStatus('saving', 'Checking…');
+  let resData;
+  try {
+    resData = await apiCall({ action: 'load', teacherId: creds.teacherId, pin: creds.pin });
+  } catch (err) {
+    setSyncStatus('error', 'Offline', 3000);
+    alert('Could not reach the cloud. Nothing was changed.');
+    return;
+  }
+  if (resData.status === 'success') {
+    const clean = sanitizeState(resData.data);
+    if (clean && classesEqual(clean, state)) {
+      setCredentials(creds.teacherId, creds.pin);
+      setRevision(resData.revision);
+      setDirty(false);
+      syncPaused = false;
+      setSyncStatus('saved', 'Saved', 2500);
+      alert('Connected. This device and the cloud already match.');
+      return;
+    }
+    if (confirm('Cloud data already exists for "' + creds.teacherId + '".\n\n' +
+        'OK = download the cloud version to this device\n' +
+        'Cancel = see the overwrite option')) {
+      await downloadCloud(creds, false);
+      return;
+    }
+    if (confirm('Overwrite the cloud version with this device\'s data?\n\n' +
+        'The previous cloud version is kept in the Sheet PreviousJSON column.')) {
+      setCredentials(creds.teacherId, creds.pin);
+      setRevision(resData.revision);
+      setDirty(true);
+      syncPaused = false;
+      performCloudSave(true);
+      return;
+    }
+    setSyncStatus('error', 'Not connected', 3000);
+    return;
+  }
+  if (resData.code === 'not_found') {
+    if (!confirm('No cloud data for "' + creds.teacherId + '" yet.\n\n' +
+        'Create it now by uploading this device\'s data? The PIN you just entered becomes its PIN.')) {
+      setSyncStatus('error', 'Not connected', 3000);
+      return;
+    }
+    setCredentials(creds.teacherId, creds.pin);
+    setRevision(0);
+    setDirty(true);
+    syncPaused = false;
+    performCloudSave(false);
+    return;
+  }
+  setSyncStatus('error', 'Connect failed', 3000);
+  alert('Connect failed: ' + (resData.message || 'Unknown error'));
+}
 
-        function cycleSort() {
-            const modes = ['original', 'alpha', 'score'];
-            const nextIdx = (modes.indexOf(state.lastSortMode) + 1) % modes.length;
-            state.lastSortMode = modes[nextIdx];
-            sync(false); renderStudents();
-        }
+async function loadDataFromScript(e) {
+  if (e) e.stopPropagation();
+  const creds = await askCredentials('Load from Cloud');
+  if (!creds) return;
+  await downloadCloud(creds, false);
+}
 
-        function renderStudents() {
-            const container = document.getElementById('studentContainer');
-            const activeClass = state.classes[state.lastSelectedIndex];
-            if(!activeClass) {
-                container.innerHTML = '<div class="empty-state">No active class selected.<br>Tap "New" or "Select Class".</div>';
-                return;
-            }
-
-            const sortBtn = document.getElementById('sortBtn');
-            const sortMobileBtn = document.getElementById('sortMobileBtn');
-            let sortLabel = "Order ⇅";
-            if(state.lastSortMode === 'alpha') sortLabel = "A-Z ⇅";
-            else if(state.lastSortMode === 'score') sortLabel = "Rank ⇅";
-            
-            if(sortBtn) sortBtn.innerText = sortLabel;
-            if(sortMobileBtn) sortMobileBtn.innerText = sortLabel;
-
-            const presentStudents = activeClass.students.filter(s => !s.absent);
-            const pickedCount = (activeClass.pickedIds || []).length;
-            
-            document.getElementById('noRepeatBtn').innerText = `${pickedCount}/${presentStudents.length}`;
-            document.getElementById('noRepeatMobileBtn').innerText = `${pickedCount}/${presentStudents.length}`;
-            document.getElementById('presenceCounter').innerText = `${presentStudents.length} Present`;
-            document.getElementById('currentClassLabel').innerText = activeClass.name;
-
-            const uniquePositiveScores = [...new Set(activeClass.students.map(s => s.score))].filter(s => s > 0).sort((a,b) => b-a);
-            const getMedal = (score) => {
-                if (score <= 0) return ""; 
-                if (score === uniquePositiveScores[0]) return "🥇";
-                if (score === uniquePositiveScores[1]) return "🥈";
-                if (score === uniquePositiveScores[2]) return "🥉";
-                return "";
-            };
-
-            let students = [...activeClass.students];
-            if (state.lastSortMode === 'score') students.sort((a, b) => b.score - a.score);
-            else if (state.lastSortMode === 'alpha') students.sort((a, b) => a.name.localeCompare(b.name));
-            else students.sort((a, b) => a.order - b.order);
-
-            container.innerHTML = students.map(s => `
-                <div id="student-${s.id}" class="student-row ${s.absent ? 'absent' : ''}">
-                    <button class="attendance-toggle" onclick="toggleAbsent(${s.id}, event)">${s.absent ? '◦' : '●'}</button>
-                    <div class="student-info" onclick="updateScore(${s.id}, 1, event)">
-                        <span class="medal">${getMedal(s.score)}</span>
-                        <span class="student-name">${s.name}</span>
-                    </div>
-                    <div class="score-box">
-                        <button class="points-btn" onclick="updateScore(${s.id}, -1, event)">−</button>
-                        <span class="score-display" onclick="editScore(${s.id}, event)">${s.score}</span>
-                        <button class="points-btn" onclick="updateScore(${s.id}, 1, event)">+</button>
-                    </div>
-                </div>
-            `).join('');
-        }
-
-        function updateScore(studentId, delta, event = null) {
-            if(event) event.stopPropagation();
-            const activeClass = state.classes[state.lastSelectedIndex];
-            if (!activeClass) return;
-            const student = activeClass.students.find(s => s.id === studentId);
-            if (student) { 
-                student.score += delta; 
-                playSound(delta > 0 ? 'up' : 'down');
-                sync(true); renderStudents(); 
-            }
-        }
-
-        function editScore(studentId, event) {
-            if(event) event.stopPropagation();
-            const activeClass = state.classes[state.lastSelectedIndex];
-            if (!activeClass) return;
-            const student = activeClass.students.find(s => s.id === studentId);
-            const val = prompt(`Update score for ${student.name}:`, student.score);
-            if (val !== null && !isNaN(val) && val.trim() !== "") {
-                student.score = parseInt(val, 10);
-                sync(true); renderStudents();
-            }
-        }
-
-        function toggleAbsent(studentId, event) {
-            if(event) event.stopPropagation();
-            const activeClass = state.classes[state.lastSelectedIndex];
-            if (!activeClass) return;
-            const student = activeClass.students.find(s => s.id === studentId);
-            if (student) { 
-                student.absent = !student.absent; 
-                activeClass.pickedIds = (activeClass.pickedIds || []).filter(id => id !== studentId);
-                sync(true); renderStudents(); 
-            }
-        }
-
-        function pickRandom() {
-            const activeClass = state.classes[state.lastSelectedIndex];
-            if (!activeClass) return;
-            const present = activeClass.students.filter(s => !s.absent);
-            if (present.length === 0) {
-                alert("No present students available to pick!");
-                return;
-            }
-            const winner = present[Math.floor(Math.random() * present.length)];
-            highlightStudent(winner.id);
-        }
-
-        function pickRandomNoRepeat() {
-            const activeClass = state.classes[state.lastSelectedIndex];
-            if (!activeClass) return;
-            const present = activeClass.students.filter(s => !s.absent);
-            if (present.length === 0) {
-                alert("No present students available to pick!");
-                return;
-            }
-            
-            if (!activeClass.pickedIds) activeClass.pickedIds = [];
-            let available = present.filter(s => !activeClass.pickedIds.includes(s.id));
-            
-            if (available.length === 0) {
-                activeClass.pickedIds = [];
-                available = present;
-            }
-            
-            const winner = available[Math.floor(Math.random() * available.length)];
-            activeClass.pickedIds.push(winner.id);
-            sync(true); renderStudents(); highlightStudent(winner.id);
-        }
-
-        function highlightStudent(id) {
-            const row = document.getElementById(`student-${id}`);
-            if(!row) return;
-            document.querySelectorAll('.student-row').forEach(r => r.classList.remove('highlighted'));
-            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            row.classList.add('highlighted');
-            setTimeout(() => row.classList.remove('highlighted'), 8000);
-        }
-
-        function awardAll(delta) {
-            const activeClass = state.classes[state.lastSelectedIndex];
-            if (!activeClass) return;
-            activeClass.students.forEach(s => { if(!s.absent) s.score += delta; });
-            playSound('up'); sync(true); renderStudents();
-        }
-
-        function resetScores() {
-            const activeClass = state.classes[state.lastSelectedIndex];
-            if (!activeClass) return;
-            if (confirm(`Reset all scores for ${activeClass.name}?`)) {
-                activeClass.students.forEach(s => s.score = 0);
-                activeClass.pickedIds = []; 
-                sync(true); renderStudents();
-            }
-        }
-
-        function renderTabs() {
-            const container = document.getElementById('tabsContainer');
-            container.innerHTML = "";
-            if (state.classes.length === 0) {
-                document.getElementById('studentContainer').innerHTML = '<div class="empty-state">No classes found.<br>Tap "New" in the top bar to start.</div>';
-                document.getElementById('scoreboardActions').classList.add('hidden');
-                document.getElementById('mobileActionsHub').classList.add('hidden');
-                document.getElementById('currentClassLabel').innerText = "No Classes";
-                return;
-            }
-            state.classes.forEach((cls, i) => {
-                const link = document.createElement('div');
-                link.className = `mode-link`;
-                link.innerHTML = `<span>${cls.name}</span> <span onclick="deleteClass(${i}, event)" style="opacity:0.5; padding:2px 6px;">×</span>`;
-                link.onclick = (e) => { 
-                    if (e.target.innerText !== '×') selectClass(i); 
-                };
-                container.appendChild(link);
-            });
-            if (state.lastSelectedIndex !== null && state.classes[state.lastSelectedIndex]) {
-                selectClass(state.lastSelectedIndex);
-            } else if(state.classes.length > 0) {
-                selectClass(0);
-            }
-        }
-
-        function selectClass(index) { 
-            state.lastSelectedIndex = index; 
-            closeAllMenus();
-            document.getElementById('scoreboardActions').classList.remove('hidden');
-            document.getElementById('mobileActionsHub').classList.remove('hidden');
-            sync(false); renderStudents(); 
-        }
-
-        function deleteClass(index, event) {
-            if (event) event.stopPropagation();
-            const className = state.classes[index] ? state.classes[index].name : "this class";
-            if (confirm(`Delete ${className}?`)) {
-                state.classes.splice(index, 1);
-                state.lastSelectedIndex = state.classes.length > 0 ? 0 : null;
-                sync(true); renderTabs();
-            }
-        }
-
-        /* Manual Save / Teacher ID Setup */
-        function manualSavePrompt(e) {
-            if (e) e.stopPropagation();
-            let currentId = localStorage.getItem(TEACHER_ID_KEY) || '';
-            let inputId = prompt("Enter Teacher ID for auto-sync:", currentId);
-            if (!inputId || !inputId.trim()) return;
-            
-            inputId = inputId.trim();
-            localStorage.setItem(TEACHER_ID_KEY, inputId);
-            clearTimeout(autoSaveTimer);
-            performCloudSave(inputId);
-        }
-
-        function loadDataFromScript(e) {
-            if (e) e.stopPropagation();
-            let teacherId = localStorage.getItem(TEACHER_ID_KEY) || '';
-            teacherId = prompt("Enter Teacher ID to load:", teacherId);
-            if (!teacherId || !teacherId.trim()) return;
-            teacherId = teacherId.trim();
-            localStorage.setItem(TEACHER_ID_KEY, teacherId);
-
-            setSyncStatus('saving', 'Loading...');
-
-            fetch(`${SCRIPT_URL}?teacherId=${encodeURIComponent(teacherId)}`)
-            .then(res => res.json())
-            .then(resData => {
-                if (resData.status === "success" && resData.data) {
-                    state = resData.data;
-                    state.lastSelectedIndex = state.classes.length > 0 ? 0 : null;
-                    sync(false); 
-                    renderTabs();
-                    setSyncStatus('saved', `Loaded (${teacherId})`, 3000);
-                } else {
-                    setSyncStatus('error', 'ID not found', 3000);
-                    alert("Load failed: " + (resData.message || "Teacher ID not found"));
-                }
-            })
-            .catch(err => {
-                setSyncStatus('error', 'Load failed', 3000);
-                alert("Error loading data from cloud: " + err);
-            });
-        }
-
-        window.onload = init;
-    </script>
+window.onload = init;
+</script>
 </body>
 </html>
